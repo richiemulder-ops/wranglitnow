@@ -16,6 +16,8 @@ Run from the vault's hidden `.jarvis-app` folder. It:
   5. records the user's first name in the vault (PKM/.user.yaml) when --name is given
   6. puts a "Halo" shortcut on the desktop and in the Start menu (Windows),
      or Halo.app in ~/Applications (Mac)
+  6b. sets Halo to start by itself after a restart (a scheduled task on Windows, a LaunchAgent on
+      Mac; login + every 2 minutes; no admin rights) unless --no-autostart
   7. starts Jarvis and opens it in the browser (unless --no-start)
 
 Safe to run again: it updates the app files and keeps config.json and data/.
@@ -222,6 +224,7 @@ def main():
     ap.add_argument("--install", default="", help="the Jarvis folder; the app goes in <install>/app")
     ap.add_argument("--no-start", action="store_true")
     ap.add_argument("--no-shortcuts", action="store_true")
+    ap.add_argument("--no-autostart", action="store_true", help="don't start Halo by itself after a restart")
     a = ap.parse_args()
     locate(a.vault, a.install)
     copy_app()
@@ -233,6 +236,11 @@ def main():
     record_name(a.name)
     if not a.no_shortcuts:
         make_shortcuts()
+    if not a.no_autostart:   # start Halo by itself after a restart or shutdown (login + every 2 minutes)
+        r = subprocess.run([sys.executable, os.path.join(APP, "launch.py"), "--autostart"], cwd=APP,
+                           capture_output=True, text=True)
+        say(r.stdout.strip() if r.returncode == 0 else "Couldn't set Halo to start after a restart; "
+            "it will try again the next time Halo opens.")
     if not a.no_start:
         subprocess.run([sys.executable, os.path.join(APP, "launch.py")], cwd=APP, check=True)
     say("Done. Jarvis is ready.")
