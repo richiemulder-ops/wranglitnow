@@ -914,6 +914,17 @@
   #voice-toggle, #mic, #attach, .icon-btn.mic { color: var(--brand); }
   /* CR-017: files attached, pasted or dropped on the chat go to Team Inbox; chips name them. */
   #ask form.drop-over { border-color: var(--brand); box-shadow: 0 0 50px rgba(186,211,103,0.4); }
+  /* "/" in the chat box: the skills menu, just above it. */
+  #skills { max-height: min(340px, 45vh); overflow-y: auto; padding: 6px; border-radius: 16px; background: #10142b;
+    border: 1px solid rgba(186,211,103,0.35); box-shadow: 0 12px 40px rgba(0,0,0,0.5); font-size: 13px; }
+  #skills[hidden] { display: none; }
+  #ask:has(#skills:not([hidden])) { z-index: 60; }   /* above any open window while choosing */
+  #skills .grp { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); padding: 8px 10px 4px; }
+  #skills .opt { display: flex; gap: 12px; align-items: baseline; padding: 6px 10px; border-radius: 10px; cursor: pointer; }
+  #skills .opt b { flex: none; color: var(--brand); font-weight: 600; }
+  #skills .opt span { color: var(--dim); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #skills .opt.on { background: rgba(186,211,103,0.16); } #skills .opt.on span { color: var(--ink); }
+  #skills .none { padding: 8px 10px; color: var(--dim); }
   #attached, .convo .attached { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
   .convo .attached { justify-content: flex-start; padding-top: 8px; }
   #attached[hidden], .convo .attached[hidden] { display: none; }
@@ -1145,8 +1156,9 @@ const tc = THEME.colour;
   <div id="answer" aria-live="polite"></div>
   <div id="status" role="status"><span class="dot">●</span><span id="status-text"></span></div>
   <div id="attached" hidden></div>
+  <div id="skills" role="listbox" aria-label="Skills" hidden></div>
   <form id="ask-form" autocomplete="off">
-    <textarea id="q" rows="1" maxlength="1000" placeholder="Ask your notes anything…" aria-label="Ask your notes"></textarea>
+    <textarea id="q" rows="1" maxlength="1000" placeholder="Ask your notes anything, or / for skills…" aria-label="Ask your notes"></textarea>
     <input id="attach-file" type="file" multiple hidden>
     <button id="attach" class="icon-btn" type="button" title="Add a file to the Team Inbox (or paste one with Ctrl+V, or drop it here)" aria-label="Attach a file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.5l-8.3 8.3a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.8 1.8 0 0 1-2.5-2.5l7.9-7.9"/></svg></button>
     <button id="voice-toggle" class="icon-btn" type="button" title="Read answers aloud (on)" aria-pressed="true"></button>
@@ -2504,6 +2516,13 @@ const tc = THEME.colour;
         loadingInto(content, 'Opening…');
         let note;
         try { note = await api(`/api/note?path=${encodeURIComponent(path)}`); } catch (err) { return failInto(content, err); }
+        if (/\.html?$/i.test(path)) {   // a web page (e.g. the /insights report): shown as one, with scripts off and no way into Halo
+          const page = document.createElement('iframe');
+          page.setAttribute('sandbox', ''); page.title = note.title; page.srcdoc = note.body;
+          page.style.cssText = 'width:100%;height:68vh;border:0;border-radius:10px;background:#fff;display:block';
+          content.innerHTML = ''; content.appendChild(page);
+          return;
+        }
         const f = note.fields;
         const heading = f.title || f.action || f.full_name || f.name;
         if (heading) workEl.querySelector('h2').textContent = heading;
@@ -4537,6 +4556,61 @@ const tc = THEME.colour;
   })();
   qEl.addEventListener('input', fitQ);
   window.addEventListener('resize', fitQ);
+  // "/" at the start of the box lists Claude Code's skills; picking one fills in its name, ready for the details.
+  const skillsEl = document.getElementById('skills');
+  let skillRows = [], skillShown = [], skillAt = 0, skillFetched = 0, skillsShut = false;
+  const skillTyped = () => { const m = /^\/([\w.:-]*)$/.exec(qEl.value); return m && m[1].toLowerCase(); };
+  async function fetchSkills() {
+    if (Date.now() - skillFetched < 60000 && skillRows.length) return;
+    skillFetched = Date.now();
+    try {
+      const r = await fetch('/api/skills', { headers: { 'X-Galaxy': '1' }, credentials: 'same-origin' });
+      const d = await r.json();
+      skillRows = d.skills || [];
+      if (d.loading && skillTyped() !== null) setTimeout(fetchSkills, 3000);
+    } catch (_) {}
+    paintSkills();
+  }
+  function paintSkills() {
+    const t = skillTyped();
+    if (t === null || skillsShut) { skillsEl.hidden = true; skillShown = []; qEl.removeAttribute('aria-activedescendant'); return; }
+    const starts = skillRows.filter(s => s.name.startsWith(t));
+    const rest = t ? skillRows.filter(s => !s.name.startsWith(t) && (s.name + ' ' + s.about).toLowerCase().includes(t)) : [];
+    skillShown = starts.concat(rest);
+    skillAt = Math.max(0, Math.min(skillAt, skillShown.length - 1));
+    let grp = '';
+    skillsEl.innerHTML = skillShown.map((s, i) => {
+      const head = !t && s.group !== grp ? `<div class="grp">${escapeHtml(grp = s.group)}</div>` : '';
+      return `${head}<div class="opt${i === skillAt ? ' on' : ''}" id="skill-${i}" role="option" aria-selected="${i === skillAt}" data-i="${i}" title="${escapeHtml(s.about)}"><b>/${escapeHtml(s.name)}</b><span>${escapeHtml(s.about)}</span></div>`;
+    }).join('') || `<div class="none">${skillRows.length ? 'No skill matches that.' : 'Fetching the skills…'}</div>`;
+    skillsEl.hidden = false;
+    const on = skillsEl.querySelector('.on');
+    if (on) { qEl.setAttribute('aria-activedescendant', on.id); on.scrollIntoView({ block: 'nearest' }); if (!skillAt) skillsEl.scrollTop = 0; }
+  }
+  function pickSkill(i) {
+    const s = skillShown[i];
+    if (!s) return;
+    qEl.value = `/${s.name} `;
+    paintSkills(); qEl.focus(); qEl.setSelectionRange(qEl.value.length, qEl.value.length);
+  }
+  qEl.addEventListener('input', () => {
+    if (skillTyped() === null) skillsShut = false; else fetchSkills();
+    skillAt = 0; paintSkills();
+  });
+  skillsEl.addEventListener('mousedown', e => e.preventDefault());   // keep the cursor in the box
+  skillsEl.addEventListener('click', e => { const o = e.target.closest('.opt'); if (o) pickSkill(+o.dataset.i); });
+  qEl.addEventListener('blur', () => { skillsEl.hidden = true; });
+  qEl.addEventListener('focus', paintSkills);
+  document.getElementById('ask-form').addEventListener('submit', () => { skillsEl.hidden = true; });
+  qEl.addEventListener('keydown', e => {
+    if (skillsEl.hidden || e.isComposing) return;
+    const n = skillShown.length;
+    if (e.key === 'Escape') { skillsShut = true; paintSkills(); }
+    else if (n && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { skillAt = (skillAt + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; paintSkills(); }
+    else if (n && (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && skillShown[skillAt].name !== skillTyped()))) pickSkill(skillAt);
+    else return;
+    e.preventDefault(); e.stopImmediatePropagation();
+  });
   // Enter sends (as before); Shift+Enter adds a new line.
   qEl.addEventListener('keydown', e => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); qForm.requestSubmit(); }
@@ -9017,6 +9091,8 @@ const tc = THEME.colour;
       say: "The speaker turns my voice on or off. If you'd prefer silence, my answers are always written on screen as well." },
     { id: 'a.attach', ch: 'talking', target: () => $('#attach'),
       say: 'The paperclip adds files, which go into the Team Inbox. You can also paste a file, or drag and drop a file into the chat.' },
+    { id: 'a.skills', ch: 'talking', target: () => $('#ask-form'),
+      say: "Type a forward slash here to see the team's skills: ready-made ways of doing a job, like building a spreadsheet or tightening your writing. Pick one, add the details, and Larry gets on with it. You can also just ask for one by name." },
     { id: 'a.ex.actions', ch: 'talking', target: () => [askEl],
       example: { q: 'Show me my open actions', demo: () => showActions(),
         after: { target: () => wq('.row-item:not(.done)'),

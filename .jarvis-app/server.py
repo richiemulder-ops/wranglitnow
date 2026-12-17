@@ -533,6 +533,28 @@ def _load_semantic():
 semantic = _load_semantic()
 
 
+# ---- Claude Code skills: the "/" menu in the chat box ---------------------------------------
+def _load_skills():
+    """skills.py, fetched from the knowledge folder's copy when an update from an older Halo didn't know
+    to copy it (as for semantic.py). None if it can't load: Halo works as before, without the menu."""
+    mine = os.path.join(HERE, "skills.py")
+    spare = os.path.join(VAULT, ".jarvis-app", "skills.py")
+    if not os.path.exists(mine) and os.path.exists(spare):
+        try:
+            shutil.copy2(spare, mine)
+        except OSError:
+            pass
+    try:
+        import skills as mod
+        mod.find_claude, mod.claude_env = find_claude, claude_env
+        return mod
+    except Exception:
+        return None
+
+
+skills = _load_skills()
+
+
 # ---- note index & scoring -------------------------------------------------------------
 class NoteIndex:
     def __init__(self, path):
@@ -1556,10 +1578,36 @@ def call_claude(model, prompt, system=None, tools=None, mcp_config=None, vault=F
 TOUR_SAFE_ACTIONS = {"show", "list", "close", "deliverables", "projectnotes"}   # read-only: nothing saved or started
 
 
+def run_skill(sid, question, hit, project=None, log=True, tour=False):
+    """A "/name ..." message: straight to Larry with that skill, with no model call in between.
+    A built-in command (/insights) goes to Claude Code exactly as typed, in a run of its own."""
+    job, row = None, hit.get("skill")
+    if not row:
+        text = hit["say"]
+    elif tour:
+        text = "Skills are switched off during the tour. Try that again once it's finished."
+    elif row["raw"]:
+        job = start_job(f"/{row['name']}", question, resume=False, command=f"/{row['name']}")
+        text = f"Running `/{row['name']}`. It can take a few minutes; the result will come back to you here."
+    else:
+        task = skills.task_for(row, hit["args"])
+        job = start_job(task, question, project["name"] if project else None)
+        text = (f"Larry's on a job already, so I've passed him `/{row['name']}` to do alongside it."
+                if job.get("joined") else
+                f"Larry has it, using the **{row['name']}** skill. His report will come back to you here.")
+    if log and not tour:
+        log_chat_turn(sid, question, text, [])
+    return {"answer": text, "speech": re.sub(r"`/?|\*", "", text), "nodes": [], "job": job, "context": "",
+            "action": None, "actions": []}
+
+
 def answer(sid, question, project=None, history=None, on_event=None, tour=False):
     """Answer a question. With `project`, only that project's notes are searched and the chat is
     framed around it; with `history` (a saved project chat), those turns are the memory instead
     of the in-browser session."""
+    slash = skills.parse(question, VAULT) if skills else None
+    if slash:
+        return run_skill(sid, question, slash, project, log=history is None, tour=tour)
     if not project and not tour and history is None:
         canned = None
         if tutorial_accepted(question):        # "yes" to the intro's offer: now the tutorial plays
@@ -1637,7 +1685,7 @@ def answer(sid, question, project=None, history=None, on_event=None, tour=False)
                            .replace("{tools}", ", ".join(f"{t['id']} ({t['name']})" for t in list_tools_raw() if t["enabled"]) or "none")
                            .replace("{templates}", ", ".join(t["name"] for t in JOB_TEMPLATES) or "none") +
               DELEGATE_PROMPT +   # Halo is the orchestrator's front door: work needn't name the team
-              ("" if fast else MEMORY_PROMPT) +
+              ("" if fast else (skills.prompt(VAULT) if skills else "") + MEMORY_PROMPT) +
               personality_prompt())   # last, so the chosen personality wins
     choice = chat_choice()
     if fast:
@@ -2504,6 +2552,24 @@ def finish_quick_doc(job, report):
     return f"{body}\n\nWord layout isn't set up on this computer yet, so here is the note.\nDOCUMENT: {rel}"
 
 
+def keep_command_report(report):
+    """/insights leaves its page in Claude Code's own folder behind a file:// link the browser won't open:
+    copy it to Deliverables/Reports and point the report's DOCUMENT line at it, so it comes up on screen."""
+    m = re.search(r"file://(\S[^\n]*?\.html)", report or "")
+    src = re.sub(r"^/+(?=[A-Za-z]:)", "", urllib.parse.unquote(m.group(1))) if m else ""   # file:///C:/... on Windows
+    src = os.path.realpath(src) if src else ""
+    home = os.path.realpath(os.path.join(os.path.expanduser("~"), ".claude", "usage-data"))
+    if not src.startswith(home + os.sep) or not os.path.isfile(src):
+        return report
+    rel = f"Deliverables/Reports/{time.strftime('%Y%m%d')}_Claude_Code_insights.html"   # a rerun the same day replaces it
+    try:
+        os.makedirs(os.path.dirname(os.path.join(VAULT, rel)), exist_ok=True)
+        shutil.copyfile(src, os.path.join(VAULT, rel))
+    except OSError:
+        return report
+    return f"Your Claude Code insights report is ready.\n\nDOCUMENT: {rel}"
+
+
 _jobs = OrderedDict()   # id -> job dict (newest last)
 _jobs_lock = threading.Lock()
 _rebuild_lock = threading.Lock()
@@ -3154,7 +3220,7 @@ def running_user_job():
     """The job Larry is working on for the user right now (newest first), if any."""
     with _jobs_lock:
         live = [j for j in _jobs.values() if j["status"] == "running" and j.get("origin", "user") == "user"
-                and j.get("lane") != "quick"]
+                and j.get("lane") != "quick" and not j.get("command")]
     return live[-1] if live else None
 
 
@@ -3324,11 +3390,12 @@ def _user_line(text):
 
 
 def start_job(task, question, project=None, origin="user", tools=None, resume=True, quiet=False,
-              session=None, chat=None, where="the main chat", lane="team"):
+              session=None, chat=None, where="the main chat", lane="team", command=None):
     """Hand work to Larry. Scheduled runs (origin "schedule:<id>") don't resume or overwrite his
     thread with you, and may be given fewer tools. While Larry is already on a job for you, new
     work joins that job instead of starting a second Larry beside it. lane="quick" is the fast lane:
-    Halo writes one short document herself, beside whatever Larry is doing."""
+    Halo writes one short document herself, beside whatever Larry is doing. command="/insights" runs a
+    built-in Claude Code command as typed, apart from Larry's thread."""
     if origin == "user" and resume:
         live = running_user_job()
         if live:
@@ -3344,10 +3411,11 @@ def start_job(task, question, project=None, origin="user", tools=None, resume=Tr
                                  else desk_session()),
            "started": time.time(), "finished": None, "report": "", "rebuilt": False, "lane": lane,
            "timeout_minutes": 15 if lane == "quick" else None,
-           "compactions": 0,
-           "activity": "Halo is writing it" if lane == "quick" else "Larry is reading his brief",
+           "command": command, "compactions": 0,
+           "activity": ("Halo is writing it" if lane == "quick" else f"Running {command}" if command else
+                        "Larry is reading his brief"),
            "model": QUICK_MODEL if lane == "quick" else load_model("jobs"),
-           "agents": {"main": {"name": "Halo" if lane == "quick" else "Larry", "used": 0, "peak": 0,
+           "agents": {"main": {"name": "Halo" if lane == "quick" or command else "Larry", "used": 0, "peak": 0,
                                "window": CONTEXT_WINDOW, "calls": 0, "done": False}}}
     if chat:   # carrying on from a job's chat window: the report lands back there
         job["chat"] = chat["id"]
@@ -3411,7 +3479,7 @@ def run_job(job):
                     return
                 time.sleep(15)
         threading.Thread(target=watchdog, daemon=True).start()
-        first = (job.get("brief") or
+        first = (job.get("brief") or job.get("command") or
                  (QUICK_PROMPT.format(question=job["question"], today=time.strftime("%Y%m%d")) if quick else
                   JOB_PROMPT.format(question=job["question"], task=job["task"]) +
                   (SCHEDULED_NOTE if job.get("origin", "user") != "user" else "")))
@@ -3466,6 +3534,8 @@ def run_job(job):
             # a follow-up that landed as he finished gets its own answer: keep both
             report, ok = "\n\n---\n\n".join(replies), not result.get("is_error")
             job["agents"]["main"]["window"] = context_of(result)["window"]
+            if job.get("command") and ok:
+                report = keep_command_report(report)
             if quick and ok:   # lay the note out as a Word file (or open the note itself)
                 job["activity"] = "Halo is laying it out in Word"
                 report = finish_quick_doc(job, report)
@@ -3491,7 +3561,7 @@ def run_job(job):
         return run_job(job)
     # A job stopped by the watchdog keeps its thread too, so "carry on" resumes it.
     if ((result or timed_out.is_set()) and job.get("session") and job.get("origin", "user") == "user"
-            and not quick):   # the fast lane never replaces Larry's thread with you
+            and not quick and not job.get("command")):   # the fast lane never replaces Larry's thread with you
         save_desk(job["session"])
     job["activity"] = ""
     job.pop("proc", None)
@@ -6316,6 +6386,8 @@ class GalaxyHandler(http.server.SimpleHTTPRequestHandler):
             elif url.path == "/api/jobs":
                 page_seen()
                 self._json(200, list_jobs())
+            elif url.path == "/api/skills":
+                self._json(200, skills.public(VAULT) if skills else {"skills": [], "loading": False})
             elif url.path == "/api/tools":
                 self._json(200, public_tools())
             elif url.path == "/api/schedules":
@@ -6624,6 +6696,8 @@ if __name__ == "__main__":
     threading.Thread(target=ensure_icon, daemon=True).start()
     threading.Thread(target=scheduler_loop, daemon=True).start()
     threading.Thread(target=check_tools_background, daemon=True).start()
+    if skills:
+        skills.listing(VAULT)   # fetches the list in the background when it's missing or old
     threading.Thread(target=ensure_docx, daemon=True).start()   # Word layout for quick documents
     if brief_enabled() and _read_json(BRIEF_STATE, {}).get("day") != brief_day():   # today's brief not shown yet
         threading.Timer(5, prepare_brief).start()

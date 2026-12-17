@@ -1,7 +1,10 @@
 {
-  "version": "2026.12.03.1",
+  "version": "2026.12.17.1",
   "_how": "Every push: bump version, add a new entry at the top of history. 'notes' is for installs older than 2026.11.05.9, whose updater only reads this list; keep it as all history notes. 'tour' lists the tutorial step ids (TOUR_STEPS in viewer/index.html) this release added or changed, for the 'what's new' tour; run check_tour.py before pushing.",
   "notes": [
+    "Type / in the chat box to use Claude Code's skills in Halo. Pick one from the list (Word, Excel, PowerPoint, PDF and any skills you've added yourself), add the details and press Enter: Larry does the work and the report comes back to you. You can also ask for a skill by name in plain English.",
+    "Type /insights for a report on how you use Claude Code. It opens in Halo and is saved in Deliverables, under Reports.",
+    "Web page files (.html) in your knowledge folder now open in Halo as a proper page. Use Open on desktop for interactive ones.",
     "Halo now starts by itself after your computer restarts or shuts down, on Windows and Mac, and starts again within two minutes if it ever stops. No more 'site can't be reached' after a restart (give it a minute or two after logging in). It switches on the first time Halo opens after this update.",
     "Halo now installs on a Mac as well as a Windows PC. The installer asks which computer you're on and sets up the right pieces: on a Mac, Halo appears in your Applications folder, ready for the Dock.",
     "On a Mac, Open and Show in folder use Finder.",
@@ -116,6 +119,17 @@
     "The welcome screen no longer fails after Jarvis reloads itself."
   ],
   "history": [
+    {
+      "version": "2026.12.17.1",
+      "notes": [
+        "Type / in the chat box to use Claude Code's skills in Halo. Pick one from the list (Word, Excel, PowerPoint, PDF and any skills you've added yourself), add the details and press Enter: Larry does the work and the report comes back to you. You can also ask for a skill by name in plain English.",
+        "Type /insights for a report on how you use Claude Code. It opens in Halo and is saved in Deliverables, under Reports.",
+        "Web page files (.html) in your knowledge folder now open in Halo as a proper page. Use Open on desktop for interactive ones."
+      ],
+      "tour": [
+        "a.skills"
+      ]
+    },
     {
       "version": "2026.12.03.1",
       "notes": [

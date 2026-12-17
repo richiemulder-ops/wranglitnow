@@ -20,7 +20,7 @@ REPO = "richiemulder-ops/wranglitnow"
 BRANCH = "main"
 RAW_VERSION = f"https://raw.githubusercontent.com/{REPO}/{BRANCH}/.jarvis-app/VERSION.json"
 ZIP_URL = f"https://github.com/{REPO}/archive/refs/heads/{BRANCH}.zip"
-APP_FILES = ["server.py", "build.py", "semantic.py", "approval_mcp.py", "launch.py", "setup.py", "update.py",
+APP_FILES = ["server.py", "build.py", "semantic.py", "skills.py", "approval_mcp.py", "launch.py", "setup.py", "update.py",
              "VERSION.json", os.path.join("viewer", "index.html"),
              os.path.join("viewer", "jarvis.ico"), os.path.join("viewer", "halo.ico"),
              os.path.join("viewer", "halo.icns")]
