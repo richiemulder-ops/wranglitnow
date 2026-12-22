@@ -199,7 +199,7 @@
         <div class="field"><label for="f-BRAND_PRIMARY">Primary colour</label><input id="f-BRAND_PRIMARY" data-key="BRAND_PRIMARY" placeholder="#EA580C"><small>Wranglit orange</small></div>
         <div class="field"><label for="f-BRAND_ACCENT">Accent colour</label><input id="f-BRAND_ACCENT" data-key="BRAND_ACCENT" placeholder="#E8A33C"><small>Wranglit amber</small></div>
         <div class="field"><label for="f-BRAND_BACKGROUND">Background colour</label><input id="f-BRAND_BACKGROUND" data-key="BRAND_BACKGROUND" placeholder="#0C0C0E"><small>Wranglit near-black</small></div>
-        <div class="field"><label for="f-MODEL">Default Claude model</label><input id="f-MODEL" data-key="MODEL" placeholder="claude-opus-5-5"></div>
+        <div class="field"><label for="f-MODEL">Default Claude model</label><input id="f-MODEL" data-key="MODEL" placeholder="claude-opus-5-6"></div>
       </div>
       <div class="fill-foot"><button type="button" id="use-examples">Fill blanks with the defaults</button><button type="button" id="clear-fields">Clear</button><span id="fill-status"></span></div>
     </form>
@@ -484,7 +484,7 @@ Team chat: let me talk to any team member directly, in a main-window chat view l
   data-check="Switch the assistant to Haiku and ask something: a faster answer|Change the Tokens period between 7 days and 12 months|Tiles show next meeting, open actions, things to file and vault activity">Add visibility and control.
 
 - Context gauge (bottom right): the assistant's context on its last answer, plus a row per agent for any running job (tokens used against the window, coloured: primary under 50%, accent under 80%, red above), and the number of compactions. Take the window size from the CLI's modelUsage.contextWindow.
-- Model switcher at the top of that panel: separate choices for the assistant and for Larry's team, from claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5 and claude-fable-5-1. Save them to config.json as "model" and "job_model" without touching any other key, and accept only those IDs. Changing one must not change the other.
+- Model switcher at the top of that panel: separate choices for the assistant and for Larry's team, from claude-opus-5-6, claude-sonnet-5-6, claude-haiku-5-5 and claude-fable-5-1. Save them to config.json as "model" and "job_model" without touching any other key, and accept only those IDs. Changing one must not change the other.
 - Metrics bar along the top, at most 5 tiles, clickable through to the matching view:
   1. Tokens, with a 7 days / 30 days / 90 days / 12 months dropdown. Read Claude Code's session logs in ~/.claude/projects (dedupe by message id plus requestId, bucket by local date; this includes my sessions with Larry), and log the assistant's own claude -p runs to data/usage-log.jsonl (those runs keep no session file). Headline: input + cache writes + output; cached reads shown underneath. Keep daily totals in data/, because Claude Code deletes old session logs after about 30 days.
   2. Next meeting (from the Outlook feed; if I skipped Outlook, show quick notes waiting instead).

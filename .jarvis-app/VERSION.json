@@ -1,7 +1,9 @@
 {
-  "version": "2026.12.17.1",
+  "version": "2026.12.22.1",
   "_how": "Every push: bump version, add a new entry at the top of history. 'notes' is for installs older than 2026.11.05.9, whose updater only reads this list; keep it as all history notes. 'tour' lists the tutorial step ids (TOUR_STEPS in viewer/index.html) this release added or changed, for the 'what's new' tour; run check_tour.py before pushing.",
   "notes": [
+    "Halo now offers Claude Opus 5.6 and Sonnet 5.6. Pick them in the model menus: Halo for answers, Team for Larry's jobs. New installs start on them. If you already have Halo, your current choice stays until you change it, and the 5.5 models are still in the list.",
+    "Larry's specialists and quick documents now use the 5.6 models automatically.",
     "Type / in the chat box to use Claude Code's skills in Halo. Pick one from the list (Word, Excel, PowerPoint, PDF and any skills you've added yourself), add the details and press Enter: Larry does the work and the report comes back to you. You can also ask for a skill by name in plain English.",
     "Type /insights for a report on how you use Claude Code. It opens in Halo and is saved in Deliverables, under Reports.",
     "Web page files (.html) in your knowledge folder now open in Halo as a proper page. Use Open on desktop for interactive ones.",
@@ -119,6 +121,14 @@
     "The welcome screen no longer fails after Jarvis reloads itself."
   ],
   "history": [
+    {
+      "version": "2026.12.22.1",
+      "notes": [
+        "Halo now offers Claude Opus 5.6 and Sonnet 5.6. Pick them in the model menus: Halo for answers, Team for Larry's jobs. New installs start on them. If you already have Halo, your current choice stays until you change it, and the 5.5 models are still in the list.",
+        "Larry's specialists and quick documents now use the 5.6 models automatically."
+      ],
+      "tour": []
+    },
     {
       "version": "2026.12.17.1",
       "notes": [

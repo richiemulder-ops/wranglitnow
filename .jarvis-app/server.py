@@ -75,6 +75,7 @@ def claude_env():
     env = {k: v for k, v in os.environ.items()
            if not (k.startswith(("ANTHROPIC_", "CLAUDE_CODE_")) or k == "CLAUDECODE")}
     env["MCP_CONNECTION_NONBLOCKING"] = "0"   # wait for the connectors before the question runs
+    env.update(TEAM_MODEL_ENV)
     return env
 
 
@@ -878,13 +879,19 @@ class ChatError(Exception):
 # "chat" is Halo (answers, Outlook, transcripts): config "model". "jobs" is Larry and the
 # team: config "job_model", falling back to the chat model.
 MODELS = [
-    {"id": "claude-opus-5-5", "name": "Opus 5.5", "note": "most capable"},
-    {"id": "claude-sonnet-5-5", "name": "Sonnet 5.5", "note": "fast and capable"},
+    {"id": "claude-opus-5-6", "name": "Opus 5.6", "note": "most capable"},
+    {"id": "claude-sonnet-5-6", "name": "Sonnet 5.6", "note": "fast and capable"},
     {"id": "claude-haiku-5-5", "name": "Haiku 5.5", "note": "fastest"},
     {"id": "claude-fable-5-1", "name": "Fable 5.1", "note": ""},
+    {"id": "claude-opus-5-5", "name": "Opus 5.5", "note": "previous version"},
+    {"id": "claude-sonnet-5-5", "name": "Sonnet 5.5", "note": "previous version"},
 ]
 MODEL_IDS = {m["id"] for m in MODELS}
-DEFAULT_MODEL = "claude-opus-5-5"
+DEFAULT_MODEL = "claude-opus-5-6"
+# Specialists name their model as just "opus" or "sonnet" (.claude/agents). An older Claude Code reads
+# those as the 5.5 models, so tell it which version they mean; move these on with MODELS.
+TEAM_MODEL_ENV = {"ANTHROPIC_DEFAULT_OPUS_MODEL": "claude-opus-5-6",
+                  "ANTHROPIC_DEFAULT_SONNET_MODEL": "claude-sonnet-5-6"}
 _config_lock = threading.Lock()
 
 
@@ -1041,7 +1048,7 @@ def load_model(role="chat"):
     cfg = read_config()
     chat = chat_choice()
     if chat.startswith("openai:"):
-        chat = str(cfg.get("claude_model") or "claude-sonnet-5-5")
+        chat = str(cfg.get("claude_model") or "claude-sonnet-5-6")
     return str(cfg.get("job_model") or chat).strip() if role == "jobs" else chat
 
 
@@ -2248,7 +2255,7 @@ over (files still in Team Inbox). Each is an offer the user can say yes to; don'
 # one-pager it took an hour. Here one Sonnet run writes the words as a markdown note, with no
 # subagents or shell, and Halo lays it out as a Word file itself (python-docx, installed in the
 # background like meaning search). Until python-docx is there, the note itself opens on screen.
-QUICK_MODEL = "claude-sonnet-5-5"
+QUICK_MODEL = "claude-sonnet-5-6"
 QUICK_TOOLS = ["Read", "Write", "Edit", "Glob", "Grep"]
 QUICK_MAX_TURNS = "30"
 DOCX_PACKAGE = "python-docx==1.2.0"

@@ -38,7 +38,7 @@ Replace these placeholders in every step and prompt below (the HTML page does it
 | `{{BRAND_PRIMARY}}` | Primary colour | #EA580C |
 | `{{BRAND_ACCENT}}` | Accent colour | #E8A33C |
 | `{{BRAND_BACKGROUND}}` | Background colour | #0C0C0E |
-| `{{MODEL}}` | Default Claude model | claude-opus-5-5 |
+| `{{MODEL}}` | Default Claude model | claude-opus-5-6 |
 
 ## Part A. The vault and the team
 
@@ -428,7 +428,7 @@ See context use and tokens, switch Claude models, and a five-tile metrics bar.
 Add visibility and control.
 
 - Context gauge (bottom right): the assistant's context on its last answer, plus a row per agent for any running job (tokens used against the window, coloured: primary under 50%, accent under 80%, red above), and the number of compactions. Take the window size from the CLI's modelUsage.contextWindow.
-- Model switcher at the top of that panel: separate choices for the assistant and for Larry's team, from claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5 and claude-fable-5-1. Save them to config.json as "model" and "job_model" without touching any other key, and accept only those IDs. Changing one must not change the other.
+- Model switcher at the top of that panel: separate choices for the assistant and for Larry's team, from claude-opus-5-6, claude-sonnet-5-6, claude-haiku-5-5 and claude-fable-5-1. Save them to config.json as "model" and "job_model" without touching any other key, and accept only those IDs. Changing one must not change the other.
 - Metrics bar along the top, at most 5 tiles, clickable through to the matching view:
   1. Tokens, with a 7 days / 30 days / 90 days / 12 months dropdown. Read Claude Code's session logs in ~/.claude/projects (dedupe by message id plus requestId, bucket by local date; this includes my sessions with Larry), and log the assistant's own claude -p runs to data/usage-log.jsonl (those runs keep no session file). Headline: input + cache writes + output; cached reads shown underneath. Keep daily totals in data/, because Claude Code deletes old session logs after about 30 days.
   2. Next meeting (from the Outlook feed; if I skipped Outlook, show quick notes waiting instead).

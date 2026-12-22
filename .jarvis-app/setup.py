@@ -43,7 +43,7 @@ APP_FILES = ["server.py", "build.py", "semantic.py", "skills.py", "approval_mcp.
              os.path.join("viewer", "jarvis.ico"), os.path.join("viewer", "halo.ico"), os.path.join("viewer", "halo.icns")]
 PLATFORM = "windows" if os.name == "nt" else "mac" if sys.platform == "darwin" else "linux"
 MAC_APP = os.path.join(os.path.expanduser("~"), "Applications", "Halo.app")
-DEFAULT_CONFIG = {"model": "claude-sonnet-5-5", "job_model": "claude-opus-5-5", "agent_permissions": "auto"}
+DEFAULT_CONFIG = {"model": "claude-sonnet-5-6", "job_model": "claude-opus-5-6", "agent_permissions": "auto"}
 
 
 def say(msg):
