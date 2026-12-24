@@ -1,7 +1,11 @@
 {
-  "version": "2026.12.22.1",
+  "version": "2026.12.24.1",
   "_how": "Every push: bump version, add a new entry at the top of history. 'notes' is for installs older than 2026.11.05.9, whose updater only reads this list; keep it as all history notes. 'tour' lists the tutorial step ids (TOUR_STEPS in viewer/index.html) this release added or changed, for the 'what's new' tour; run check_tour.py before pushing.",
   "notes": [
+    "The office has a new look. Click Current work: the room is dark, Halo hangs over it as a glowing hologram, and every working agent has a card above them with their task, the step they're on and a graph of how busy they are. Click a card to go in close, or a bot to chat.",
+    "Meet the office pets: two fat cats, Biscuit and Dumpling, with a scratching pole, a litter tray and food bowls, and Byte the dog, who plays fetch with resting agents. Click a pet to stroke it.",
+    "A drone delivers finished work to a shelf and inspects the team. Anyone caught doing nothing gets a little zap and runs a lap of the office.",
+    "The office is easier on your computer: it draws less while Halo is talking or listening, pauses the galaxy behind it, and frees its memory a few minutes after you close it. The list down the side is now behind Show list; anything waiting for your approval still shows by itself.",
     "Halo now offers Claude Opus 5.6 and Sonnet 5.6. Pick them in the model menus: Halo for answers, Team for Larry's jobs. New installs start on them. If you already have Halo, your current choice stays until you change it, and the 5.5 models are still in the list.",
     "Larry's specialists and quick documents now use the 5.6 models automatically.",
     "Type / in the chat box to use Claude Code's skills in Halo. Pick one from the list (Word, Excel, PowerPoint, PDF and any skills you've added yourself), add the details and press Enter: Larry does the work and the report comes back to you. You can also ask for a skill by name in plain English.",
@@ -121,6 +125,18 @@
     "The welcome screen no longer fails after Jarvis reloads itself."
   ],
   "history": [
+    {
+      "version": "2026.12.24.1",
+      "notes": [
+        "The office has a new look. Click Current work: the room is dark, Halo hangs over it as a glowing hologram, and every working agent has a card above them with their task, the step they're on and a graph of how busy they are. Click a card to go in close, or a bot to chat.",
+        "Meet the office pets: two fat cats, Biscuit and Dumpling, with a scratching pole, a litter tray and food bowls, and Byte the dog, who plays fetch with resting agents. Click a pet to stroke it.",
+        "A drone delivers finished work to a shelf and inspects the team. Anyone caught doing nothing gets a little zap and runs a lap of the office.",
+        "The office is easier on your computer: it draws less while Halo is talking or listening, pauses the galaxy behind it, and frees its memory a few minutes after you close it. The list down the side is now behind Show list; anything waiting for your approval still shows by itself."
+      ],
+      "tour": [
+        "t.crew"
+      ]
+    },
     {
       "version": "2026.12.22.1",
       "notes": [

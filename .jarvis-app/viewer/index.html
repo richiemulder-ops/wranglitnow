@@ -746,7 +746,9 @@
   #crew header { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
   #crew header .kick { font-size: 10.5px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--dim); }
   #crew header h2 { margin: 2px 0 0; font-size: 20px; font-weight: 600; }
-  #crew header .close { margin-left: auto; font: inherit; font-size: 16px; color: var(--ink); background: rgba(255,255,255,0.05);
+  #crew header .show-list { margin-left: auto; font: inherit; font-size: 13px; color: var(--ink); background: rgba(255,255,255,0.05);
+    border: 1px solid var(--edge); border-radius: 999px; height: 34px; padding: 0 16px; cursor: pointer; }
+  #crew header .close { font: inherit; font-size: 16px; color: var(--ink); background: rgba(255,255,255,0.05);
     border: 1px solid var(--edge); border-radius: 999px; width: 34px; height: 34px; cursor: pointer; }
   #crew .crew-main { flex: 1; min-height: 0; display: flex; gap: 16px; }
   #crew canvas { flex: 1; min-width: 0; width: 100%; height: 100%; border-radius: 16px; background: rgba(13, 16, 40, 0.7);
@@ -754,12 +756,13 @@
   #crew aside { width: 320px; flex: none; overflow-y: auto; padding-right: 4px;
     scrollbar-width: thin; scrollbar-color: rgba(186,211,103,0.25) transparent; }
   #crew aside h4 { margin: 0 0 6px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent, var(--brand)); }
+  #crew.nolist .crew-rows, #crew.nolist:not(.asks) aside { display: none; }
   #crew aside .grp { margin-bottom: 16px; }
   #crew aside .row { cursor: pointer; padding: 8px 10px; margin-bottom: 6px; border-radius: 10px; background: rgba(255,255,255,0.04);
     border-left: 3px solid var(--accent, var(--brand)); font-size: 12.5px; line-height: 1.4; }
   #crew aside .row b { font-size: 13px; } #crew aside .row .src { float: right; font-size: 10px; color: var(--dim);
     text-transform: uppercase; letter-spacing: 0.1em; }
-  #crew aside .row .task { color: var(--ink); } #crew aside .row .act { color: var(--dim); font-size: 11.5px; }
+  #crew aside .row .task { color: var(--ink); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } #crew aside .row .act { color: var(--dim); font-size: 11.5px; }
   #crew aside .row.done { opacity: 0.55; }
   #crew aside .asks .approval { margin-bottom: 8px; }
   #crew aside .asks .ap-actions { flex-wrap: wrap; }
@@ -1147,8 +1150,8 @@ const tc = THEME.colour;
   </form>
 </div>
 <div id="crew" hidden role="dialog" aria-modal="true" aria-label="Current work">
-  <header><div><div class="kick">Current work</div><h2>Who is working on what</h2><div class="kick" style="margin-top:4px;letter-spacing:0.04em;text-transform:none">Click a bot or a row to chat with that agent · drag to turn · scroll to zoom</div></div>
-    <button class="close" type="button" title="Close (Esc)" aria-label="Close">✕</button></header>
+  <header><div><div class="kick">Current work</div><h2>Who is working on what</h2><div class="kick" style="margin-top:4px;letter-spacing:0.04em;text-transform:none">Click a card to go in close, a bot to chat, a pet to stroke it · drag to turn · scroll to zoom</div></div>
+    <button class="show-list" type="button">Show list</button><button class="close" type="button" title="Close (Esc)" aria-label="Close">✕</button></header>
   <div class="crew-main"><canvas aria-label="Agents shown as bots in their project's zone"></canvas><aside aria-live="polite"></aside></div>
 </div>
 
@@ -7130,6 +7133,7 @@ const tc = THEME.colour;
   async function pollCrew() {
     if (crewOpen) pollPiles();
     try { crew = await api('/api/current-work'); } catch (_) { return; }
+    crewNews();
     const busyNow = crew.workers.length > 0;
     if (Date.now() - filesAt > (busyNow || crewWasBusy ? 4000 : 30000)) refreshFileViews();
     crewWasBusy = busyNow;
@@ -7621,18 +7625,26 @@ const tc = THEME.colour;
 
   function openCrew() {
     crewEl.hidden = false; crewOpen = true;
+    clearTimeout(officeFree); Graph.pauseAnimation();   // the galaxy is covered, so it needn't draw
     sizeCrew(); assignBots(); renderCrewList(); pileNotesAt = 0; pollPiles();
     clearInterval(crewTimer); crewTimer = setInterval(pollCrew, 2000);
     lastT = performance.now(); cancelAnimationFrame(crewFrame); crewFrame = requestAnimationFrame(drawCrew);
   }
   function closeCrew() {
+    if (!crewOpen) return;
     crewEl.hidden = true; crewOpen = false; clearInterval(crewTimer); cancelAnimationFrame(crewFrame);
+    Graph.resumeAnimation(); clearTimeout(officeFree); officeFree = setTimeout(freeOffice, OFFICE_KEEP_MS);
   }
   crewEl.querySelector('.close').onclick = closeCrew;
-  window.addEventListener('keydown', e => { if (e.key === 'Escape' && crewOpen) { e.stopPropagation(); closeCrew(); } }, true);
+  // The list down the side is off until you ask for it; anything waiting on you still shows there.
+  const crewListBtn = crewEl.querySelector('.show-list');
+  function setCrewList(on) { crewEl.classList.toggle('nolist', !on); crewListBtn.textContent = on ? 'Hide list' : 'Show list'; crewListBtn.setAttribute('aria-pressed', on); try { localStorage.setItem('halo-office-list', on ? '1' : '0'); } catch (_) {} }
+  crewListBtn.onclick = () => setCrewList(crewEl.classList.contains('nolist'));
+  { let on = false; try { on = localStorage.getItem('halo-office-list') === '1'; } catch (_) {} setCrewList(on); }
+  window.addEventListener('keydown', e => { if (e.key === 'Escape' && crewOpen) { e.stopPropagation(); if (following) follow(null); else closeCrew(); } }, true);
   // The factory: a 3D floor with a station per project being worked on and a charging bay
   // (Team HQ) where idle bots wait. Built once, on first open, with the page's own three.js.
-  let F = null;
+  let F = null, officeRenderer = null;
   const HQ_X = -13;
   function labelSprite(text, colour, opts = {}) {
     // A "\n" in the text starts a second line, drawn smaller and dimmer (a bot's task, then its step).
@@ -7896,7 +7908,7 @@ const tc = THEME.colour;
   // a dumbbell rack with kettlebells underneath, and a squat rack with a loaded bar on its hooks. Built straight
   // into the scene rather than as a station: only the CEO uses it.
   function buildGym(scene) {
-    const pad = rbox(7.8, 0.04, 5, 0.4, THEME.hex(0x15182f), { roughness: 1 }); pad.castShadow = false; scene.add(at(pad, 22, 0.05, 3.5));
+    const pad = rbox(7.8, 0.04, 5, 0.4, 0x2e2a5c, { roughness: 1 }); pad.castShadow = false; scene.add(at(pad, 22, 0.05, 3.5));
     const tm = new THREE.Group(); tm.position.set(19.2, 0, 3.4); scene.add(tm);
     tm.add(at(rbox(2.6, 0.2, 1.1, 0.08, PASTEL.ink), 0, 0.12, 0));
     tm.add(at(rbox(2.3, 0.03, 0.84, 0.01, 0x101226), 0, 0.235, 0));
@@ -7944,61 +7956,13 @@ const tc = THEME.colour;
     const fly = new THREE.Mesh(geo, scrunch); fly.visible = false; scene.add(fly);
     return { group: g, balls, fly, from: new THREE.Vector3(), flyAt: 0, hitAt: -9, count: 0 };
   }
-  // Sky for the windows: a soft gradient, a few clouds and a city skyline with lit windows.
-  function skyTexture() {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 160; const g = c.getContext('2d');
-    const grd = g.createLinearGradient(0, 0, 0, 160);
-    grd.addColorStop(0, '#6f9fe8'); grd.addColorStop(0.65, '#bcd6ff'); grd.addColorStop(1, '#ffe3c2');
-    g.fillStyle = grd; g.fillRect(0, 0, 512, 160);
-    g.fillStyle = 'rgba(255,255,255,0.85)';
-    [[60, 34, 30], [86, 28, 22], [230, 50, 34], [258, 44, 20], [400, 30, 28], [425, 36, 18]].forEach(([x, y, r]) => {
-      g.beginPath(); g.ellipse(x, y, r, r * 0.42, 0, 0, Math.PI * 2); g.fill(); });
-    for (let x = 0; x < 512;) {
-      const w = 18 + Math.random() * 26, h = 24 + Math.random() * 56;
-      g.fillStyle = '#3a4380'; g.fillRect(x, 160 - h, w - 4, h);
-      g.fillStyle = '#ffe9a8';
-      for (let wy = 160 - h + 6; wy < 156; wy += 8) for (let wx = x + 4; wx < x + w - 8; wx += 6) if (Math.random() < 0.35) g.fillRect(wx, wy, 2, 3);
-      x += w;
-    }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping;
-    return t;
-  }
-  // A wall running along local x from 0 to len, with evenly spaced windows. Its room side faces local +z.
-  function buildWall(len, nWin, sky) {
-    const g = new THREE.Group(), H = 5, SILL = 1.3, HEAD = 4.1, T = 0.35, WIN = 3.4, gap = (len - nWin * WIN) / (nWin + 1);
-    const wallMat = mat(0x2a2f66, { roughness: 0.9, metalness: 0 }), trim = mat(PASTEL.cream, { roughness: 0.6, metalness: 0 });
-    const box = (w, h, d, m, x, y, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-      b.position.set(x, y, z); b.castShadow = true; b.receiveShadow = true; g.add(b); };
-    box(len, SILL, T, wallMat, len / 2, SILL / 2);
-    box(len, H - HEAD, T, wallMat, len / 2, (H + HEAD) / 2);
-    for (let i = 0; i <= nWin; i++) box(gap, HEAD - SILL, T, wallMat, i * (gap + WIN) + gap / 2, (SILL + HEAD) / 2);
-    for (let i = 0; i < nWin; i++) {
-      const cx = gap + i * (gap + WIN) + WIN / 2, cy = (SILL + HEAD) / 2, view = sky.clone();
-      view.needsUpdate = true; view.repeat.x = 0.35; view.offset.x = (i * 0.37) % 1;
-      const pane = new THREE.Mesh(new THREE.PlaneGeometry(WIN, HEAD - SILL),
-        new THREE.MeshBasicMaterial({ map: view, color: 0xdde6ff, side: THREE.DoubleSide }));
-      pane.position.set(cx, cy, 0); g.add(pane);
-      box(WIN + 0.3, 0.14, T + 0.25, trim, cx, SILL);
-      box(WIN, 0.1, T + 0.05, trim, cx, HEAD);
-      box(0.1, HEAD - SILL, T * 0.6, trim, cx, cy);
-      box(WIN, 0.08, T * 0.6, trim, cx, cy + 0.35);
-    }
-    box(len, 0.25, T + 0.08, trim, len / 2, 0.125);
-    box(len, 0.16, T + 0.1, trim, len / 2, H);
-    return g;
-  }
-
   function initFactory() {
-    const renderer = new THREE.WebGLRenderer({ canvas: crewCanvas, antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const renderer = officeRenderer = officeRenderer || new THREE.WebGLRenderer({ canvas: crewCanvas, antialias: true, alpha: true });   // one per page: the office is rebuilt, this isn't
     const scene = new THREE.Scene();
-    scene.fog = new THREE.Fog(THEME.hex(0x0d1028), 45, 80);
+    scene.background = new THREE.Color(0x06070d); scene.fog = new THREE.Fog(0x06070d, 52, 96);
     const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 200);
-    scene.add(new THREE.HemisphereLight(0xfff6ea, THEME.hex(0x1a1d3a), 1.25));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.5);
-    sun.position.set(-8, 26, 16); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 24, bottom: -24, near: 1, far: 80 });
+    scene.add(new THREE.HemisphereLight(0xa9b8ff, THEME.hex(0x1a1d3a), 0.95));
+    const sun = new THREE.DirectionalLight(0xb3a8ff, 1.15); sun.position.set(-8, 26, 16);
     scene.add(sun);
     // Floor: navy slab, faint grid, a soft mint rug under the work area and a walkway to HQ.
     const floor = new THREE.Mesh(new THREE.BoxGeometry(50, 0.4, 32), mat(THEME.hex(0x1b1f45), { roughness: 0.95 }));
@@ -8010,7 +7974,9 @@ const tc = THEME.colour;
     [[-6.3, 0, 0.12, 27]].forEach(([x, z, w, d]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.02, d), walk); m.position.set(x, 0.06, z); scene.add(m); });
 
     F = { renderer, scene, camera, pads: [], stations: [], bots: new Map(), next: 0,
-          yaw: -0.22, pitch: 0.85, dist: 44, target: new THREE.Vector3(-1.5, 0, 0.5) };
+          yaw: -0.22, pitch: 0.68, dist: 47, target: new THREE.Vector3(1.4, 1, -1.4),
+          baked: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), shiny: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.1 }),
+          nothing: new THREE.MeshBasicMaterial({ visible: false }), edge: new THREE.LineBasicMaterial({ color: new THREE.Color(tc('#ff9f43')), transparent: true, opacity: 0.6 }) };
 
     // Team HQ: a raised charging bay with a glowing pad per team member.
     scene.add(at(rbox(9, 0.3, 26, 0.3, 0x232857), HQ_X, 0.15, 0));
@@ -8071,14 +8037,7 @@ const tc = THEME.colour;
       const sheet = at(rbox(0.6, 0.03, 0.9, 0.02, 0xffffff), 0.6, 0.85, 0); g.add(sheet);
       return { roller, sheet };
     }, [[-0.6, -1.4], [0.6, -1.4]], { text: 'Print press', at: [0.715, 0.33, 0], w: 1.8, h: 0.4 });
-    plant(16, -2, 1.6); plant(16, 3, 1.3); plant(16, 8.5, 1.7); plant(-3.6, -12, 1.3); plant(-3.6, 11.5, 1.4);
-
-    // The office shell: a back wall and a side wall, both with windows. Each hides itself when the
-    // view swings round behind it, so it never blocks the floor.
-    const sky = skyTexture();
-    const back = buildWall(50.6, 8, sky); back.position.set(-24.4, 0, -16.2); scene.add(back);
-    const side = buildWall(32.4, 5, sky); side.rotation.y = Math.PI / 2; side.position.set(-24.2, 0, 16.2); scene.add(side);
-    F.walls = { back, side };
+    plant(16, -2, 1.6); plant(16, 3, 1.3); plant(16, 8.5, 1.7); plant(-3.6, -12, 1.3); plant(17.3, 12.8, 1.4);
 
     // The water cooler, in the corner by the windows: bots on long tasks wander over for a drink.
     const toCooler = (sx, sz) => [sx, sz, Math.atan2(-sx, -sz)];
@@ -8162,7 +8121,7 @@ const tc = THEME.colour;
       { key: 'pile-notes', x: 7.5, z: 13, name: 'Notes to file', ink: '#ffc46b', tints: [0xfffaf0, 0xf6efe2, 0xfff3a0] },
     ].map(p => {
       const st = addStation(p.key, p.x, p.z, buildPile, pileSpots); st.calm = true;
-      return { ...p, st, mats: p.tints.map(c => mat(c, { roughness: 0.85, metalness: 0 })), shown: -1 };
+      return { ...p, st, shown: -1 };
     });
     F.pileGeo = new THREE.BoxGeometry(0.55, 0.07, 0.7);
     setPiles();
@@ -8173,13 +8132,17 @@ const tc = THEME.colour;
     F.sparkGeo = new THREE.BufferGeometry(); F.sparkGeo.setAttribute('position', new THREE.BufferAttribute(F.sparkPos, 3));
     scene.add(new THREE.Points(F.sparkGeo, new THREE.PointsMaterial({ color: new THREE.Color(tc('#ffb347')), size: 0.12, transparent: true, opacity: 0.95 })));
 
-    // Drag to turn the view, wheel to zoom, click a bot (or its name tag or bubble) to chat with it.
-    let drag = null;
+    dressOffice();
+
+    // Drag to turn the view, wheel to zoom, click a bot (or its name tag) to chat with it, a card or a pet
+    // for officeClick.
+    let drag = null, hoverAt = 0;
     const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
     const botAt = e => {
       const r = crewCanvas.getBoundingClientRect();
       ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(ndc, F.camera);
+      const own = officePick(ray); if (own) return own;
       for (const hit of ray.intersectObjects([...F.bots.values()].map(b => b.group), true)) {
         let o = hit.object; while (o && !o.userData.botName) o = o.parent;
         if (o) return o.userData.botName;
@@ -8188,12 +8151,12 @@ const tc = THEME.colour;
     };
     crewCanvas.onpointerdown = e => { drag = { x: e.clientX, y: e.clientY, yaw: F.yaw, pitch: F.pitch, moved: false }; crewCanvas.setPointerCapture(e.pointerId); };
     crewCanvas.onpointermove = e => {
-      if (!drag) { crewCanvas.style.cursor = botAt(e) ? 'pointer' : 'grab'; return; }
+      if (!drag) { if (e.timeStamp - hoverAt < 90) return; hoverAt = e.timeStamp; crewCanvas.style.cursor = botAt(e) ? 'pointer' : 'grab'; return; }
       if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 5) drag.moved = true;
       F.yaw = drag.yaw - (e.clientX - drag.x) * 0.006; F.pitch = Math.min(1.35, Math.max(0.35, drag.pitch + (e.clientY - drag.y) * 0.005)); };
     crewCanvas.onpointerup = e => {
       const click = drag && !drag.moved; drag = null;
-      if (click) { const name = botAt(e); if (name) chatWithBot(name); }
+      if (click) { const hit = botAt(e); if (hit && typeof hit === 'object') officeClick(hit); else if (hit) chatWithBot(hit); }
     };
     crewCanvas.onwheel = e => { e.preventDefault(); F.dist = Math.min(70, Math.max(14, F.dist + e.deltaY * 0.02)); };
   }
@@ -8263,15 +8226,15 @@ const tc = THEME.colour;
     const tag = labelSprite(name, '#' + colour.getHexString(), { size: 30, scale: 0.0075 }); tag.position.set(0, -0.12, 0.5); g.add(tag);
     g.scale.setScalar(1.4); g.userData.botName = name;
     F.scene.add(g);
-    return { name, group: g, body, head, eyes, arms, feet, tip, tipMat, bellyMat, tag, cup, paper, carry, putter, bubble: null, bubbleText: '',
-             pos: g.position, target: new THREE.Vector3(), phase: Math.random() * 6, wait: 0, spot: -1, zone: null, work: null };
+    return dressBot({ name, group: g, body, head, eyes, arms, feet, tip, tipMat, bellyMat, tag, cup, paper, carry, putter, bubble: null, bubbleText: '',
+             pos: g.position, target: new THREE.Vector3(), phase: Math.random() * 6, wait: 0, spot: -1, zone: null, work: null });
   }
 
   function sizeCrew() {
     if (!F) initFactory();
     const r = crewCanvas.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    F.renderer.setSize(r.width, r.height, false);
+    F.renderer.setPixelRatio(officeRatio); F.renderer.setSize(r.width, r.height, false);
     F.camera.aspect = r.width / r.height; F.camera.updateProjectionMatrix();
   }
   new ResizeObserver(() => { if (crewOpen) sizeCrew(); }).observe(crewCanvas);
@@ -8299,7 +8262,7 @@ const tc = THEME.colour;
 
   // The side list: anything waiting on you first (approve, deny or answer right here), then who is
   // working on what. The requests are redrawn only when they change, so a card never flickers.
-  const crewAsks = document.createElement('div'), crewRows = document.createElement('div');
+  const crewAsks = document.createElement('div'), crewRows = document.createElement('div'); crewRows.className = 'crew-rows';
   crewList.append(crewAsks, crewRows);
   let crewAsksKey = null;
   function renderCrewAsks() {
@@ -8321,7 +8284,7 @@ const tc = THEME.colour;
     crewAsks.appendChild(g);
   }
   function renderCrewList() {
-    renderCrewAsks();
+    renderCrewAsks(); crewEl.classList.toggle('asks', pendingByChat.size > 0);
     const by = new Map();
     crew.workers.forEach(w => { if (!by.has(w.project)) by.set(w.project, []); by.get(w.project).push(w); });
     if (!by.size) { crewRows.innerHTML = '<p class="empty">The factory is quiet and the team is charging. When you hand Larry a job or chat with an agent, their bot leaves Team HQ and runs between the desks and machines as it works.</p>'; return; }
@@ -8369,10 +8332,11 @@ const tc = THEME.colour;
       if (!b.tidy && b.carrying) { b.carrying = null; setPiles(); }
       if ((w && !w.done) || b.asking) b.golf = false;                    // work or a question ends a putt
       b.want = wantOf(b);
-      const label = asking ? (asking.kind === 'question' ? '❓ has a question for you' : '⚠ waiting for your approval')
+      const label = asking && w && !w.done ? '' : asking ? (asking.kind === 'question' ? '❓ has a question for you' : '⚠ waiting for your approval')
         : b.thirsty ? '💧 quick drink, then back to it'
         : b.golf ? (b.golfMsg || '⛳ lining up a putt')
-        : w ? (w.done ? '✓ done' : bubbleFor(w)) : '';
+        : b.playMsg && !(w && !w.done) ? b.playMsg
+        : w && w.done ? '✓ done' : '';
       const short = label.split('\n').map(l => l.length > 46 ? l.slice(0, 45) + '…' : l).join('\n');
       if (short !== b.bubbleText) {
         if (b.bubble) { b.group.remove(b.bubble); b.bubble.material.map.dispose(); b.bubble.material.dispose(); b.bubble = null; }
@@ -8385,14 +8349,6 @@ const tc = THEME.colour;
         b.bubbleText = short;
       }
     });
-  }
-
-  // A working bot's bubble: first what it was asked to do, then the project (when known) and its current
-  // step, so you can see at a glance whether the step still fits the task.
-  function bubbleFor(w) {
-    const task = (w.task || '').replace(/\s+/g, ' ').trim();
-    const second = [w.project && w.project !== 'General' ? w.project : '', w.activity || ''].filter(Boolean).join(' · ');
-    return task ? task + (second ? '\n' + second : '') : (second || 'working');
   }
 
   // A filing job: the task or step says to file, tidy, clean up, sweep or sort out the inbox, notes or folders.
@@ -8424,14 +8380,15 @@ const tc = THEME.colour;
       const n = Math.max(0, pileLeft(p.key));
       if (n === p.shown) continue;
       p.shown = n;
-      const g = p.st.parts.bundles; g.clear();
-      const cols = [[-0.3, -0.36], [0.3, 0.36], [0.3, -0.36], [-0.3, 0.36]];
-      for (let i = 0; i < Math.min(n, 48); i++) {
+      const g = p.st.parts.bundles, o = new THREE.Object3D(), c = new THREE.Color();
+      if (!p.im) { p.im = new THREE.InstancedMesh(F.pileGeo, new THREE.MeshLambertMaterial(), 48); g.add(p.im); }   // one draw for the whole pile
+      const cols = [[-0.3, -0.36], [0.3, 0.36], [0.3, -0.36], [-0.3, 0.36]]; p.im.count = Math.min(n, 48);
+      for (let i = 0; i < p.im.count; i++) {
         const [cx, cz] = cols[Math.floor(i / 12)], lvl = i % 12, j = s => Math.sin((i + 1) * s);
-        const m = new THREE.Mesh(F.pileGeo, p.mats[(i * 7) % p.mats.length]);
-        m.position.set(cx + j(12.9) * 0.05, 0.12 + lvl * 0.075, cz + j(78.2) * 0.05); m.rotation.y = j(37.7) * 0.25;
-        m.castShadow = true; m.receiveShadow = true; g.add(m);
+        o.position.set(cx + j(12.9) * 0.05, 0.12 + lvl * 0.075, cz + j(78.2) * 0.05); o.rotation.y = j(37.7) * 0.25; o.updateMatrix();
+        p.im.setMatrixAt(i, o.matrix); p.im.setColorAt(i, c.set(p.tints[(i * 7) % p.tints.length]).multiplyScalar(0.5));
       }
+      p.im.instanceMatrix.needsUpdate = true; if (p.im.instanceColor) p.im.instanceColor.needsUpdate = true;
       p.st.parts.plate.userData.draw(n ? `${p.name} · ${n} to file` : `${p.name} · all filed ✓`);
     }
   }
@@ -8471,7 +8428,7 @@ const tc = THEME.colour;
     G.flag.rotation.y = Math.sin(t * 2.2) * 0.25 + (t < G.cheerUntil ? Math.sin(t * 14) * 0.4 : 0);
     if (!G.player) {
       if (t < G.next) return;
-      const idle = [...F.bots.values()].filter(b => b.kind === 'hq' && b.want === 'hq' && flat(b.pos, b.target) < 0.1
+      const idle = [...F.bots.values()].filter(b => !b.lap && b.kind === 'hq' && b.want === 'hq' && flat(b.pos, b.target) < 0.1
         && !(b.work && !b.work.done) && !b.asking);
       if (idle.length < 2) { G.next = t + 4; return; }
       const p = idle[Math.floor(Math.random() * idle.length)];
@@ -8660,7 +8617,7 @@ const tc = THEME.colour;
   }
 
   function drawCrew(now) {
-    const dt = Math.min(0.05, (now - lastT) / 1000), t = now / 1000; lastT = now;
+    const dt = Math.min(0.1, (now - lastT) / 1000), t = now / 1000; lastT = now;
     if (!F) sizeCrew();
     const tmp = new THREE.Vector3();
     F.stations.forEach(s => { s.active = 0; });
@@ -8693,7 +8650,7 @@ const tc = THEME.colour;
       const atWater = b.kind === 'water' && !moving, atCeo = b.kind === 'ceo' && !moving;
       const working = busy && !['hq', 'water', 'ceo'].includes(b.kind);
       if (moving) {
-        const step = Math.min(dist, (b.kind === 'hq' ? 3.2 : 4.6) * dt);
+        const step = Math.min(dist, (b.lap ? 7.5 : b.kind === 'hq' ? 3.2 : 4.6) * dt);
         b.pos.addScaledVector(d.normalize(), step);
         let turn = Math.atan2(d.x, d.z) - b.group.rotation.y; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
         b.group.rotation.y += turn * Math.min(1, dt * 10);
@@ -8779,13 +8736,579 @@ const tc = THEME.colour;
       for (let a = 0; a < 3; a++) F.sparkPos[i * 3 + a] += F.sparkVel[i * 3 + a] * dt;
     }
     F.sparkGeo.attributes.position.needsUpdate = true;
-    const sway = Math.sin(t * 0.12) * 0.1;                               // a slow drift so the scene feels alive
+    nightFrame(t, dt);
+    const sway = STILL.matches ? 0 : Math.sin(t * 0.12) * 0.1;                               // a slow drift so the scene feels alive
     F.camera.position.set(F.target.x + Math.sin(F.yaw + sway) * Math.cos(F.pitch) * F.dist,
       Math.sin(F.pitch) * F.dist, F.target.z + Math.cos(F.yaw + sway) * Math.cos(F.pitch) * F.dist);
     F.camera.lookAt(F.target);
-    F.walls.back.visible = F.camera.position.z > -16; F.walls.side.visible = F.camera.position.x > -24;
     F.renderer.render(F.scene, F.camera);
-    crewFrame = requestAnimationFrame(drawCrew);
+    nextCrewFrame();
+  }
+
+  // ---- Night shift: how the office looks and moves (24 Dec 2026) ------------------------------
+  // The room is dark, Halo hangs over it as a hologram, and each working bot has a card with its task, step and
+  // an activity graph (bar height = model steps taken since the last poll). Two fat cats, a dog and a drone keep it company.
+  // It has to stay light, because voice runs on the same page: whatever never moves is baked into one
+  // mesh, there are no real-time shadows, it draws 30 frames a second (15 while Halo talks or listens),
+  // the galaxy stands still behind it, and everything is let go a few minutes after it's closed.
+  const V3 = THREE.Vector3, rnd = (a, b) => a + Math.random() * (b - a), mix = (a, b, u) => a + (b - a) * u, inkOf = c => new THREE.Color(c);
+  const STILL = matchMedia('(prefers-reduced-motion: reduce)'), T1 = new V3(), T2 = new V3(), RIGHT = new V3(), UP = new V3(), M4 = new THREE.Matrix4(), TMPC = new THREE.Color(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+  const GLOWC = tc('#ff9f43'), WAITC = '#ffb347', OFFICE_FPS = 30, OFFICE_FPS_VOICE = 15, OFFICE_KEEP_MS = 180000;
+  let N = null, P = null, following = null, wide = null, officeFree = 0, lastDraw = 0, late = 0, officeRatio = Math.min(1.25, devicePixelRatio || 1);
+  const flyers = [], voiceBusy = () => statusEl.classList.contains('speaking') || statusEl.classList.contains('listening');
+  const additive = (color, opacity, extra = {}) => new THREE.MeshBasicMaterial({ color, opacity, transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, ...extra });
+  let glowTex = null;
+  function glowTexture() {
+    if (glowTex) return glowTex;
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.3, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+    return glowTex = new THREE.CanvasTexture(c);
+  }
+  const glow = (color, size, opacity = 1) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false })); s.scale.set(size, size, 1); return s; };
+
+  // Everything in a group that never moves by itself becomes one mesh: one draw instead of dozens.
+  function bake(root, { skip = new Set(), dim = 1, edges = null, material = null, lift = 0 } = {}) {
+    root.updateWorldMatrix(true, true);
+    const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), n3 = new THREE.Matrix3(), v = new V3(), pos = [], nor = [], cols = [], idx = [], lines = [], gone = [];
+    (function walk(o) {
+      if (o !== root && (skip.has(o) || !o.visible)) return;
+      const m = o.material;
+      if (o.isMesh && !o.isInstancedMesh && m.isMeshStandardMaterial && !m.map && !m.transparent) {
+        M4.multiplyMatrices(inv, o.matrixWorld); n3.getNormalMatrix(M4);
+        const p = o.geometry.attributes.position, nn = o.geometry.attributes.normal, index = o.geometry.index, base = pos.length / 3;
+        const c = m.color.clone().multiplyScalar(typeof dim === 'function' ? dim(o) : dim), e = m.emissive.clone().multiplyScalar(m.emissiveIntensity);
+        for (let i = 0; i < p.count; i++) {
+          v.fromBufferAttribute(p, i).applyMatrix4(M4); pos.push(v.x, v.y, v.z);
+          v.fromBufferAttribute(nn, i).applyMatrix3(n3).normalize(); nor.push(v.x, v.y, v.z);
+          cols.push(c.r + e.r + lift, c.g + e.g + lift, c.b + e.b + lift);
+        }
+        for (let i = 0, n = index ? index.count : p.count; i < n; i++) idx.push(base + (index ? index.getX(i) : i));
+        if (edges && edges(o)) {
+          const eg = new THREE.EdgesGeometry(o.geometry, 38), ep = eg.attributes.position;
+          for (let i = 0; i < ep.count; i++) { v.fromBufferAttribute(ep, i).applyMatrix4(M4); lines.push(v.x, v.y, v.z); }
+        }
+        gone.push(o);
+      }
+      o.children.forEach(walk);
+    })(root);
+    if (!pos.length) return;
+    gone.forEach(o => { if (o === root || o.children.length) o.material = F.nothing; else o.parent.remove(o); });
+    const f32 = (a, g, name) => g.setAttribute(name, new THREE.Float32BufferAttribute(a, 3)), g = new THREE.BufferGeometry();
+    f32(pos, g, 'position'); f32(nor, g, 'normal'); f32(cols, g, 'color'); g.setIndex(idx);
+    root.add(new THREE.Mesh(g, material || F.baked));
+    if (lines.length) { const lg = new THREE.BufferGeometry(); f32(lines, lg, 'position'); root.add(new THREE.LineSegments(lg, F.edge)); }
+  }
+
+  // Called at the end of initFactory, before any bot but the CEO exists.
+  function dressOffice() {
+    const S = F.scene; N = { cards: new Map(), queue: [], trip: null, dv: new V3(), markOn: [], pulse: 0, layoutAt: 0, game: null, zap: null };
+    [[25, GLOWC, 50, 0.3, 0.03], [40, '#6f7dff', 160, 0.13, -0.6]].forEach(([div, c, size, op, y]) => {
+      const g = new THREE.GridHelper(size, div, inkOf(c), inkOf(c)); g.material.transparent = true; g.material.opacity = op; g.position.set(1, y, 0); S.add(g); });
+    const warm = new THREE.PointLight(inkOf(GLOWC), 170, 40, 1.5); warm.position.set(6, 9, -9); S.add(warm);
+
+    // The shelf where the drone puts finished work.
+    N.shelf = new THREE.Group(); N.shelf.position.set(13.5, 0, 13); S.add(N.shelf); N.shelf.add(at(rbox(4.2, 0.5, 2, 0.12, PASTEL.wood), 0, 0.25, 0));
+    N.plate = at(namePlate('Finished today', 3.4, 0.42, { face: 0, edge: '#ff9f43' }), 0, 0.26, 1.02); N.shelf.add(N.plate);
+    N.parcels = new THREE.InstancedMesh(new THREE.BoxGeometry(0.75, 0.5, 0.6), new THREE.MeshLambertMaterial(), 20); N.parcels.count = 0; N.parcels.frustumCulled = false; N.shelf.add(N.parcels);
+    N.sent = 0; const before = doneToday(); before.slice(-20).forEach(() => addParcel('#ffcf9e')); setShelf();
+
+    buildPetCorner();
+
+    // What moves stays separate; the rest of the room is baked together.
+    const moving = new Set([F.ceo.group, F.golf.ball, F.golf.flag, F.bin.group, F.bin.fly, F.gym.tread, F.gym.rackBar, ...F.gym.slats, F.gym.bells[2], F.gym.bells[3], N.shelf]);
+    F.batteries.forEach(b => b.bars.forEach(x => moving.add(x))); F.pads.forEach(p => { moving.add(p.mesh); moving.add(p.mark); });
+    const inStation = new Set(), partsOf = s => Object.values(s.parts).flat().filter(o => o && o.isObject3D);
+    F.stations.forEach(s => { if (s.group) { s.group.traverse(o => inStation.add(o)); partsOf(s).forEach(o => moving.add(o)); } });
+    F.stations.forEach(s => partsOf(s).forEach(o => {
+      if (o.isGroup) { const skip = new Set(partsOf(s)); skip.delete(o); bake(o, { skip, dim: 0.34, edges: () => true }); }
+      else if (o.isMesh && o.material.isMeshStandardMaterial) o.material.color.multiplyScalar(0.45);
+    }));
+    [F.gym.bells[2], F.gym.bells[3], F.gym.rackBar, F.golf.flag].forEach(o => bake(o, { dim: 0.7 }));
+    bake(S, { skip: moving, dim: o => inStation.has(o) ? 0.34 : 0.62, edges: o => inStation.has(o) && o.geometry.attributes.position.count > 40 });
+
+    // The charging pads: 48 meshes become 2.
+    N.pads = new THREE.InstancedMesh(F.pads[0].mesh.geometry, new THREE.MeshBasicMaterial(), F.pads.length); N.marks = new THREE.InstancedMesh(F.pads[0].mark.geometry, F.pads[0].mark.material, F.pads.length);
+    F.pads.forEach((p, i) => { S.remove(p.mesh, p.mark); p.mesh.updateMatrix(); p.mark.updateMatrix(); N.pads.setMatrixAt(i, p.mesh.matrix); N.pads.setColorAt(i, TMPC.set('#ffffff')); });
+    N.marks.frustumCulled = N.pads.frustumCulled = false; S.add(N.pads, N.marks);
+    // A soft blob under each bot and pet, in place of real shadows.
+    N.shades = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0x000000, transparent: true, opacity: 0.75, depthWrite: false }), 64); N.shades.frustumCulled = false; N.shades.count = 0; S.add(N.shades);
+    initParticles(); initCore(); initPets(); initDrone(); initZap();
+  }
+  function dressBot(b) {
+    b.happy = new THREE.Group(); b.happy.visible = false; b.happyUntil = 0; b.head.add(b.happy);
+    [-0.17, 0.17].forEach(x => b.happy.add(at(new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.028, 8, 16, Math.PI), new THREE.MeshBasicMaterial({ color: 0xffffff })), x, 0, 0.5)));
+    bake(b.head, { skip: new Set([b.tip, b.happy, ...b.eyes]), material: F.shiny });
+    return b;
+  }
+
+  // ---- particles and paper planes ----
+  function initParticles() {
+    const n = 700, geo = new THREE.BufferGeometry();
+    P = { n, i: 0, live: 0, pos: new Float32Array(n * 3).fill(-99), col: new Float32Array(n * 3), base: new Float32Array(n * 3), vel: new Float32Array(n * 3), life: new Float32Array(n), max: new Float32Array(n).fill(1), g: new Float32Array(n), geo };
+    geo.setAttribute('position', new THREE.BufferAttribute(P.pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(P.col, 3));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.5, map: glowTexture(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); pts.frustumCulled = false; F.scene.add(pts);
+  }
+  function puff(p, color, life, vx = 0, vy = 0, vz = 0, grav = 0) {
+    const i = P.i = (P.i + 1) % P.n, k = i * 3; TMPC.set(color);
+    P.pos[k] = p.x; P.pos[k + 1] = p.y; P.pos[k + 2] = p.z; P.vel[k] = vx; P.vel[k + 1] = vy; P.vel[k + 2] = vz; P.base[k] = TMPC.r; P.base[k + 1] = TMPC.g; P.base[k + 2] = TMPC.b; P.life[i] = P.max[i] = life; P.g[i] = grav; P.live = 1;
+  }
+  function burst(p, colors, n, power) { for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), s = rnd(0.3, 1) * power * 0.6; puff(p, colors[i % colors.length], rnd(0.9, 1.8), Math.cos(a) * s, rnd(0.5, 1) * power, Math.sin(a) * s, 6); } }
+  function particlesStep(dt) {
+    if (!P.live) return; P.live = 0;
+    for (let i = 0; i < P.n; i++) {
+      if (P.life[i] <= 0) { P.pos[i * 3 + 1] = -99; continue; }
+      P.live = 1; P.life[i] -= dt; P.vel[i * 3 + 1] -= P.g[i] * dt; const f = Math.max(0, P.life[i] / P.max[i]);
+      for (let a = i * 3; a < i * 3 + 3; a++) { P.pos[a] += P.vel[a] * dt; P.col[a] = P.base[a] * f; }
+    }
+    P.geo.attributes.position.needsUpdate = P.geo.attributes.color.needsUpdate = true;
+  }
+  const headAt = (b, v = new V3()) => b.group.localToWorld(v.set(0, 1.7, 0));
+  function paperPlane(from, to, color) {
+    const g = new THREE.Group(), geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0,0,.75, -.5,.12,-.5, 0,0,-.4, 0,0,.75, 0,0,-.4, .5,.12,-.5, 0,0,.75, 0,-.28,-.42, 0,0,-.4]), 3));
+    g.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })), glow(color, 1.8, 0.7)); F.scene.add(g);
+    const a = headAt(from); flyers.push({ g, from: a, to, color, u: 0, T: Math.max(1.5, a.distanceTo(headAt(to)) / 9) });
+  }
+  function flyersStep(dt) {
+    for (let i = flyers.length - 1; i >= 0; i--) {
+      const f = flyers[i], p = f.g.position; T2.copy(p); f.u = Math.min(1, f.u + dt / f.T); const e = f.u * f.u * (3 - 2 * f.u), to = headAt(f.to, T1);
+      p.lerpVectors(f.from, to, e); p.y += Math.sin(e * Math.PI) * 7; p.x += Math.sin(e * Math.PI * 2) * 1.2;
+      if (p.distanceToSquared(T2) > 1e-6) { T2.subVectors(p, T2).add(p); f.g.lookAt(T2); }
+      puff(p, f.color, 0.8);
+      if (f.u >= 1) { F.scene.remove(f.g); f.g.children.forEach(o => { if (o.isMesh) o.geometry.dispose(); o.material.dispose(); }); flyers.splice(i, 1); burst(p, [f.color, '#ffffff'], 14, 2.5); }
+    }
+  }
+
+  // ---- Halo as a hologram ----
+  function initCore() {
+    const S = F.scene, white = document.createElement('canvas'); white.width = white.height = 256; const g = white.getContext('2d'), k = 236 / 91.6415;
+    g.translate(10, 10 + (236 - 90.7938 * k) / 2); g.scale(k, k); g.fillStyle = '#fff'; g.fill(new Path2D(LOGO_PATH), 'evenodd');
+    const map = new THREE.CanvasTexture(white); map.colorSpace = THREE.SRGBColorSpace;
+    N.core = new THREE.Group(); N.core.position.set(6, 6.4, -14.5); S.add(N.core); N.mark = new THREE.Group(); N.core.add(N.mark);
+    for (let i = 0; i < 3; i++) N.mark.add(at(new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), additive(GLOWC, i ? 0.12 : 0.85, { map })), 0, 0, -i * 0.15));
+    N.rings = [3.1, 3.6, 4.2].map((r, i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.04, 5, 64, i === 1 ? 5 : 6.283), additive(GLOWC, i === 1 ? 0.9 : 0.6)); N.core.add(m); return m; });
+    N.aura = glow(GLOWC, 13, 0.25); N.core.add(N.aura, at(new THREE.Mesh(new THREE.CylinderGeometry(2.8, 0.5, 5.4, 32, 1, true), additive(GLOWC, 0.08)), 0, -2.9, 0));
+    N.wave = at(new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 72), additive('#ffffff', 1)), 5, 0.12, -10); N.wave.rotation.x = -Math.PI / 2; N.wave.visible = false; S.add(N.wave);
+    N.beacon = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 30, 28, 1, true), additive(WAITC, 0.2)); N.beacon.visible = false; S.add(N.beacon);
+  }
+
+  // ---- a card over each working bot ----
+  const accentOf = w => PROJECT_COLOUR[w.project] || colourOf(w.agent);
+  function fitText(g, text, max) { let s = String(text || '').replace(/\s+/g, ' ').trim(); if (g.measureText(s).width <= max) return s; let lo = 0, hi = Math.min(s.length, 80); while (lo < hi) { const m = (lo + hi + 1) >> 1; if (g.measureText(s.slice(0, m) + '…').width <= max) lo = m; else hi = m - 1; } return s.slice(0, lo).trimEnd() + '…'; }
+  function cardFor(b) {
+    let c = N.cards.get(b.name); if (c) return c;
+    const cv = document.createElement('canvas'); cv.width = 448; cv.height = 206; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0, depthTest: false })); s.scale.set(5.7, 2.62, 1); s.renderOrder = 11; s.userData.card = b.name; F.scene.add(s);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(21 * 3), 3));
+    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ transparent: true, opacity: 0, blending: THREE.AdditiveBlending })); line.frustumCulled = false; F.scene.add(line);
+    const beads = [0, 0.5].map(off => { const g = glow('#ffffff', 0.9); g.visible = false; F.scene.add(g); return { g, off }; });
+    c = { b, i: N.cards.size, g: cv.getContext('2d'), tex, s, line, beads, head: new V3(), off: new V3(), pos: null, next: 0, on: false, w: null }; N.cards.set(b.name, c); return c;
+  }
+  function drawCard(c) {
+    const g = c.g, w = c.w, ask = c.b.asking, C = accentOf(w), edge = ask ? WAITC : C, act = activityOf.get(w.key), s = Math.max(0, Math.floor(Date.now() / 1000 - (act ? act.since : Date.now() / 1000)));
+    c.line.material.color.set(C); c.beads.forEach(k => k.g.material.color.set(C));
+    g.clearRect(0, 0, 448, 206); g.fillStyle = 'rgba(9,11,24,.88)'; g.strokeStyle = edge; g.lineWidth = 3; g.beginPath(); g.roundRect(3, 3, 442, 200, 15); g.fill(); g.stroke();
+    g.font = '500 23px system-ui'; g.fillStyle = edge; g.textAlign = 'right'; g.fillText(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, 427, 40); g.textAlign = 'left';
+    g.font = '700 30px system-ui'; g.fillText(fitText(g, w.agent, 300), 20, 41);
+    g.fillStyle = '#fff'; g.font = '600 28px system-ui'; g.fillText(fitText(g, w.task || w.activity || 'Working', 408), 20, 81);
+    g.fillStyle = '#c3cae4'; g.font = '500 24px system-ui'; g.fillText(fitText(g, ask ? 'waiting for your answer' : w.activity || 'working', 408), 20, 114);
+    g.fillStyle = C; (act ? act.hist : []).forEach((h, i) => { g.globalAlpha = 0.35 + i / 62; const H = 4 + h * 56; g.fillRect(20 + i * 10.2, 191 - H, 7, H); }); g.globalAlpha = 1; c.tex.needsUpdate = true;
+  }
+  // Where each card sits so none cover each other. Worked out from where the bots are headed and the angle you chose
+  // (not the slow camera drift), always from scratch and in the same order: until someone gets a new step the answer is
+  // identical every time, so the cards hold still. cardsStep glides them there. Pushing them apart a little
+  // each frame made them shudder.
+  function placeCards() {
+    const list = [...N.cards.values()].filter(c => c.on).sort((a, b) => a.i - b.i), sy = Math.sin(F.yaw), cy = Math.cos(F.yaw), sp = Math.sin(F.pitch), cp = Math.cos(F.pitch), W = 6.4, H = 3.15;
+    RIGHT.set(cy, 0, -sy); UP.set(-sy * sp, cp, -cy * sp);
+    list.forEach(c => { T1.copy(c.b.target).setY(2.4); c.x = c.x0 = Math.round(T1.dot(RIGHT) * 4) / 4; c.y = c.y0 = Math.round(T1.dot(UP) * 4) / 4; });
+    for (let k = 0, moved = true; k < 60 && moved; k++) {
+      moved = false;
+      for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+        const a = list[i], b = list[j], dx = b.x - a.x, dy = b.y - a.y, ox = W - Math.abs(dx), oy = H - Math.abs(dy);
+        if (ox <= 0.01 || oy <= 0.01) continue;
+        moved = true;
+        if (ox < oy * 1.6) { const m = (dx < 0 ? -ox : ox) / 2; a.x -= m; b.x += m; } else { const m = (dy < 0 ? -oy : oy) / 2; a.y -= m; b.y += m; }
+      }
+    }
+    list.forEach(c => { c.off.copy(RIGHT).multiplyScalar(c.x - c.x0).addScaledVector(UP, c.y - c.y0); });
+  }
+  function cardsStep(t, dt) {
+    for (const b of F.bots.values()) if (b.work && !b.work.done) { const c = cardFor(b); c.w = b.work; c.on = true; } else { const c = N.cards.get(b.name); if (c) c.on = false; }
+    if (t > N.layoutAt) { N.layoutAt = t + 0.5; placeCards(); }
+    N.cards.forEach(c => {
+      const o = c.s.material.opacity = Math.min(1, Math.max(0, c.s.material.opacity + (c.on ? dt : -dt) * 2)), seen = o > 0; c.s.visible = seen && (!following || following === c.b.name); c.line.visible = seen; c.beads.forEach(k => { k.g.visible = c.on; });
+      if (!seen) { c.pos = null; return; }
+      if (t > c.next) { c.next = t + (N.quiet ? 2 : 1); drawCard(c); }
+      const p = headAt(c.b, c.head); T1.copy(p).add(c.off); T1.y += 2.7; if (!c.pos) c.pos = T1.clone(); if (c.pos.distanceToSquared(T1) > 1e-5) c.pos.lerp(T1, 1 - Math.exp(-dt * 2.6));
+      c.s.position.copy(c.pos); const a = c.line.geometry.attributes.position, from = N.core.position, on = (u, v) => { v.lerpVectors(from, p, u); v.y += Math.sin(u * Math.PI) * 2.4; return v; };
+      for (let i = 0; i <= 20; i++) { on(i / 20, T2); a.setXYZ(i, T2.x, T2.y, T2.z); } a.needsUpdate = true; c.line.material.opacity = o * 0.5;
+      c.beads.forEach(k => on((t * 0.28 + k.off + c.i * 0.13) % 1, k.g.position));
+    });
+  }
+
+  // ---- what changed since the last poll: steps for the graphs, handovers, finished work ----
+  const activityOf = new Map(), DONE_KEY = 'halo-office-done';
+  let crewSeen = false;
+  function doneToday() { try { const d = JSON.parse(localStorage.getItem(DONE_KEY) || '{}'); return d.day === new Date().toDateString() && Array.isArray(d.keys) ? d.keys : []; } catch (_) { return []; } }
+  function crewNews() {
+    if (tourOn) return;
+    const now = Date.now() / 1000, here = new Set(), live = crewOpen && F && N;
+    for (const w of crew.workers) {
+      here.add(w.key); let a = activityOf.get(w.key); const fresh = !a;
+      if (!a) { a = { since: w.started || now, calls: w.calls || 0, step: w.activity, done: w.done, agent: w.agent, at: 0, hist: Array(40).fill(0) }; activityOf.set(w.key, a); }
+      // Bars are two seconds wide, however often the page polls.
+      const bars = fresh ? 1 : Math.min(40, Math.floor((now - a.at) / 1.8));
+      if (bars > 0) { const did = Math.max(0, (w.calls || 0) - a.calls) + (w.activity !== a.step ? 1 : 0); for (let i = 0; i < bars; i++) { a.hist.shift(); a.hist.push(Math.min(1, did / bars / 3)); } a.at = now; a.calls = w.calls || 0; a.step = w.activity; }
+      if (fresh && crewSeen && live && !w.done && w.source === 'job' && !w.key.endsWith(':main')) {
+        const boss = crew.workers.find(x => x.key === w.key.split(':').slice(0, 2).join(':') + ':main'), from = boss && F.bots.get(boss.agent), to = F.bots.get(w.agent);
+        if (from && to && from !== to) paperPlane(from, to, colourOf(w.agent));
+      }
+      if (w.done && !a.done && w.source === 'job') {
+        const keys = doneToday(); if (!keys.includes(w.key)) { keys.push(w.key); try { localStorage.setItem(DONE_KEY, JSON.stringify({ day: new Date().toDateString(), keys })); } catch (_) {} }
+        const b = live && F.bots.get(w.agent); if (b) { const C = accentOf(w); b.happyUntil = performance.now() / 1000 + 3; burst(headAt(b), [C, '#ffffff'], 50, 6); N.pulse = performance.now() / 1000; N.wave.material.color.set(C); N.queue.push({ from: b.pos.clone(), color: C }); }
+      }
+      a.done = w.done;
+    }
+    activityOf.forEach((_, k) => { if (!here.has(k)) activityOf.delete(k); }); crewSeen = true;
+  }
+  function setShelf() { const n = doneToday().length; N.plate.userData.draw(n ? `Finished today · ${n}` : 'Finished today'); }
+  function addParcel(color) {
+    const i = N.sent++ % 20, o = new THREE.Object3D(); o.position.set(-1.6 + (i % 5) * 0.8, 0.77 + Math.floor(i / 10) * 0.52, Math.floor(i / 5) % 2 ? 0.45 : -0.35); o.rotation.y = Math.sin(i * 7) * 0.12; o.updateMatrix();
+    N.parcels.count = Math.min(20, N.sent); N.parcels.setMatrixAt(i, o.matrix); N.parcels.setColorAt(i, TMPC.set(color).multiplyScalar(0.8)); N.parcels.instanceMatrix.needsUpdate = N.parcels.instanceColor.needsUpdate = true;
+  }
+
+  // ---- pets --------------------------------------------------------------------------------
+  // They walk a small map of spots joined by clear aisles, so they never go through furniture. A pet holds the
+  // spot it's on and the one it's walking to, and may only set off if its whole way there keeps PET_GAP from
+  // everyone else's: that's what stops them walking through or standing in each other. If the way is taken it
+  // goes round, or thinks of something else to do.
+  const LX = [-3, 2.3, 7.7, 13.2], LZ = [-2.7, 3.9, 10.2], PET_GAP = 2.25;
+  const SPOTS = [], spotAt = (i, k) => k * LX.length + i;
+  LZ.forEach(z => LX.forEach(x => SPOTS.push({ x, z, next: [], roam: true })));
+  LZ.forEach((_, k) => LX.forEach((_, i) => { const n = SPOTS[spotAt(i, k)]; if (i) n.next.push(spotAt(i - 1, k)); if (i < LX.length - 1) n.next.push(spotAt(i + 1, k)); if (k) n.next.push(spotAt(i, k - 1)); if (k < LZ.length - 1) n.next.push(spotAt(i, k + 1)); }));
+  const addSpot = (x, z, to) => { const id = SPOTS.push({ x, z, next: [to], roam: false }) - 1; SPOTS[to].next.push(id); return id; };
+  const DOOR = spotAt(0, 2), SCRATCH = addSpot(-4.7, 12.4, DOOR), LITTER = addSpot(-0.7, 12.9, DOOR), FOOD = addSpot(-3.0, 14.2, DOOR), HQ_SIDE = [addSpot(-5.6, -2.7, spotAt(0, 0)), addSpot(-5.6, 3.9, spotAt(0, 1))];
+  SPOTS[HQ_SIDE[0]].next.push(HQ_SIDE[1]); SPOTS[HQ_SIDE[1]].next.push(HQ_SIDE[0]);   // two ways out, so Byte is never shut in
+  SPOTS[DOOR].roam = false;                                              // the way into the pet corner: nobody stops there
+  const nearestSpot = (x, z) => SPOTS.reduce((b, s, i) => s.roam && Math.hypot(s.x - x, s.z - z) < Math.hypot(SPOTS[b].x - x, SPOTS[b].z - z) ? i : b, 0);
+  // Shortest distance between two walks (each a straight line between two spots, or one spot).
+  function toLine(p, a, b) { const dx = b.x - a.x, dz = b.z - a.z, L = dx * dx + dz * dz, u = L ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / L)) : 0; return Math.hypot(p.x - a.x - dx * u, p.z - a.z - dz * u); }
+  function wayGap(a, b, c, d) {
+    const side = (p, q, r) => (q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x);
+    if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return 0;
+    return Math.min(toLine(a, c, d), toLine(b, c, d), toLine(c, a, b), toLine(d, a, b));
+  }
+  function wayClear(p, from, to) {
+    const a = SPOTS[from], b = SPOTS[to];
+    if (N.game && p.kind === 'cat' && (to === spotAt(0, 0) || to === spotAt(0, 1))) return false;                                         // cats leave the way clear for a game
+    for (const q of N.pets) if (q !== p && wayGap(a, b, SPOTS[q.at], SPOTS[q.to]) < PET_GAP) return false;
+    for (const w of F.bots.values()) if (flat(w.pos, w.target) < 0.1 && Math.hypot(w.pos.x - b.x, w.pos.z - b.z) < 1.5) return false;   // an agent is standing there
+    return true;
+  }
+  // The next spot on the shortest free way to the goal, or -1.
+  function nextSpot(p, goal) {
+    const from = new Map([[p.at, -1]]), queue = [p.at];
+    while (queue.length) {
+      const n = queue.shift();
+      if (n === goal) { let s = n; while (from.get(s) !== p.at) s = from.get(s); return s; }
+      for (const m of SPOTS[n].next) if (!from.has(m) && wayClear(p, n, m)) { from.set(m, n); queue.push(m); }
+    }
+    return -1;
+  }
+
+  // The pet corner, at the front beside the to-file piles: a scratching pole, a litter tray and the bowls.
+  function buildPetCorner() {
+    const S = F.scene, rug = rbox(7.2, 0.04, 5.4, 0.5, 0x4a3a86, { roughness: 1 }); S.add(at(rug, -2.9, 0.035, 13.2));
+    const pole = new THREE.Group(); pole.position.set(-6.05, 0, 12.4); S.add(pole);
+    pole.add(at(rbox(1.3, 0.16, 1.3, 0.06, 0xa98bd8), 0, 0.12, 0), at(cyl(0.24, 0.24, 2.5, 0xe6c08a, 18), 0, 1.4, 0), at(rbox(1.35, 0.16, 1.35, 0.07, 0xa98bd8), 0, 2.7, 0));
+    for (let i = 0; i < 9; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.035, 5, 18), mat(0xb98a52, { roughness: 1 })); r.rotation.x = Math.PI / 2; pole.add(at(r, 0, 0.45 + i * 0.25, 0)); }
+    pole.add(at(cyl(0.012, 0.012, 0.6, 0xffffff, 5), 0.55, 2.35, 0.5), at(ball(0.13, 0xff7a9a), 0.55, 2.0, 0.5));
+    const tray = new THREE.Group(); tray.position.set(-0.7, 0, 12.9); S.add(tray);
+    tray.add(at(rbox(2.5, 0.1, 2.5, 0.04, 0x5fb0c8), 0, 0.09, 0), at(rbox(2.25, 0.08, 2.25, 0.03, 0xd8ccb4, { roughness: 1 }), 0, 0.17, 0));
+    [[0, 1.2, 2.5, 0.14], [0, -1.2, 2.5, 0.14], [1.2, 0, 0.14, 2.5], [-1.2, 0, 0.14, 2.5]].forEach(([x, z, w, d]) => tray.add(at(rbox(w, 0.34, d, 0.05, 0x7fd0e6), x, 0.2, z)));
+    [[-3.42, 0xff8a5c, 0x9a5a36], [-2.58, 0x6fb7ff, 0x9fdcff]].forEach(([x, bowl, inside]) => S.add(at(cyl(0.36, 0.44, 0.2, bowl, 22), x, 0.15, 15.45), at(cyl(0.29, 0.29, 0.05, inside, 20), x, 0.25, 15.45)));
+  }
+
+  function petBase(name, colour, at0, size) {
+    const g = new THREE.Group(), p = { name, g, at: at0, to: at0, goal: at0, act: 'sit', pose: 'sit', until: rnd(1, 4), stuck: 0, phase: Math.random() * 6 };
+    g.position.set(SPOTS[at0].x, 0.05, SPOTS[at0].z); g.scale.setScalar(size); g.userData.pet = p;
+    const tag = labelSprite(name, colour, { size: 30, scale: 0.0085 }); tag.position.set(0, -0.05, 1.15); g.add(tag); F.scene.add(g); N.pets.push(p); return p;
+  }
+  function fatCat(name, fur, belly, mark, size, spot) {
+    const p = petBase(name, fur, spot, size), m = (c, r = 0.9) => mat(c, { roughness: r, metalness: 0 }), orb = (r, c, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = at(new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), m(c)), x, y, z); o.scale.set(sx, sy, sz); return o; };
+    p.kind = 'cat'; p.body = new THREE.Group(); p.body.position.y = 0.66; p.g.add(p.body);
+    p.body.add(orb(0.66, fur, 0, 0, -0.08, 1.42, 0.98, 1.24), orb(0.6, belly, 0, -0.2, 0.08, 1.4, 0.82, 1.24), orb(0.36, belly, 0, 0.06, 0.55, 1.05, 0.95, 0.7));
+    [-0.5, -0.22, 0.06].forEach(z => { const s = new THREE.Mesh(new THREE.TorusGeometry(0.66 * Math.sqrt(1 - Math.pow((z + 0.08) / 0.81, 2)), 0.05, 6, 16, 1.7), m(mark)); s.rotation.z = Math.PI / 2 - 0.85; s.scale.set(1.0, 1.42, 1); s.position.set(0, 0, z); p.body.add(s); });
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.05, 6, 20), mat(inkOf(GLOWC), { emissive: inkOf(GLOWC), emissiveIntensity: 0.7 })); collar.position.set(0, 0.3, 0.56); collar.rotation.x = 1.0; p.body.add(collar); bake(p.body, { lift: 0.03 });
+    p.head = new THREE.Group(); p.head.position.set(0, 0.52, 0.72); p.body.add(p.head);
+    p.head.add(orb(0.4, fur, 0, 0, 0, 1.18, 0.95, 1), orb(0.17, belly, -0.13, -0.13, 0.32, 1.1, 0.85, 0.8), orb(0.17, belly, 0.13, -0.13, 0.32, 1.1, 0.85, 0.8), orb(0.05, 0xff8aa0, 0, -0.03, 0.44, 1.3, 0.8, 0.8));
+    [-1, 1].forEach(s => { const e = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.27, 4), m(fur)); e.position.set(s * 0.29, 0.38, -0.02); e.rotation.set(0, Math.PI / 4, -s * 0.28); p.head.add(e); const w = at(cyl(0.008, 0.008, 0.36, 0xffffff, 4), s * 0.38, -0.12, 0.32); w.rotation.z = Math.PI / 2 + s * 0.12; p.head.add(w); }); bake(p.head);
+    p.eyes = [-0.17, 0.17].map(x => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), new THREE.MeshBasicMaterial({ color: 0xc8ff6a })); e.position.set(x, 0.08, 0.375); p.head.add(e); return e; });
+    p.legs = [[-0.42, 0.45], [0.42, 0.45], [-0.42, -0.45], [0.42, -0.45]].map(([x, z]) => { const l = new THREE.Group(); l.position.set(x, 0.28, z); l.add(at(cyl(0.13, 0.14, 0.26, fur, 10), 0, -0.13, 0), orb(0.15, belly, 0, -0.22, 0.06, 1, 0.6, 1.2)); p.g.add(l); bake(l); return l; });
+    p.paws = new THREE.Group(); p.paws.visible = false; p.body.add(p.paws); [-0.26, 0.26].forEach(x => { const a = new THREE.Group(); a.position.set(x, 0.25, 0.75); const arm = at(cyl(0.12, 0.12, 0.6, fur, 10), 0, 0, 0.2); arm.rotation.x = Math.PI / 2 - 0.3; a.add(arm, orb(0.16, belly, 0, 0.08, 0.5)); p.paws.add(a); bake(a); });
+    p.tail = new THREE.Group(); p.tail.position.set(0, 0.12, -0.82); const curve = new THREE.CatmullRomCurve3([[0, 0, 0], [0, 0.2, -0.3], [0, 0.6, -0.38], [0, 0.9, -0.2]].map(a => new V3(...a))); p.tail.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.1, 7), m(fur)), at(ball(0.115, mark), 0, 0.9, -0.2)); p.body.add(p.tail); bake(p.tail);
+    return p;
+  }
+  function dog(name, spot) {
+    const p = petBase(name, GLOWC, spot, 1.15), white = 0xf2f4fb, acc = inkOf(GLOWC); p.kind = 'dog'; p.body = new THREE.Group(); p.g.add(p.body); p.body.add(at(rbox(0.6, 0.55, 1.05, 0.2, white), 0, 0.62, 0)); bake(p.body);
+    p.head = new THREE.Group(); p.head.position.set(0, 1.08, 0.6); p.body.add(p.head); p.head.add(rbox(0.72, 0.6, 0.6, 0.2, white), at(rbox(0.6, 0.32, 0.1, 0.05, 0x0e1030), 0, 0.03, 0.29), at(rbox(0.26, 0.2, 0.26, 0.08, white), 0, -0.18, 0.4), at(ball(0.06, acc), 0, -0.12, 0.55));
+    [-1, 1].forEach(s => { const e = at(rbox(0.14, 0.4, 0.24, 0.06, acc), s * 0.4, 0.2, -0.05); e.rotation.z = -s * 0.35; p.head.add(e); }); bake(p.head);
+    p.eyes = [-0.14, 0.14].map(x => { const e = at(new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffa070 })), x, 0.05, 0.36); p.head.add(e); return e; });
+    p.tail = new THREE.Group(); p.tail.position.set(0, 0.8, -0.52); p.tail.add(at(cyl(0.05, 0.07, 0.45, acc, 8), 0, 0.2, 0)); p.body.add(p.tail); bake(p.tail);
+    p.legs = [1, -1].map(s => { const l = new THREE.Group(); l.position.y = 0.42; [[-0.2, 0.35 * s], [0.2, -0.35 * s]].forEach(([x, z]) => l.add(at(cyl(0.09, 0.09, 0.4, 0x59607a, 10), x, -0.2, z))); p.g.add(l); bake(l); return l; });
+  }
+  function initPets() {
+    N.pets = []; fatCat('Biscuit', '#f0913f', 0xffe6c4, 0xb95a1c, 0.98, spotAt(1, 1)); fatCat('Dumpling', '#8b93ad', 0xeef0f8, 0x4a5170, 1.08, spotAt(2, 2)).greedy = true; dog('Byte', spotAt(0, 1)); N.dog = N.pets[2];
+    N.ball = ball(0.24, 0xd8ff4a, { emissive: 0xa8d020, emissiveIntensity: 0.6 }); N.ball.visible = false; F.scene.add(N.ball);
+    N.pets.filter(p => p.kind === 'cat').forEach(p => { const c = document.createElement('canvas'); c.width = c.height = 48; const g = c.getContext('2d'); g.font = '700 40px system-ui'; g.fillStyle = '#cdd6ff'; g.textAlign = 'center'; g.fillText('z', 24, 34); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false })); s.scale.set(0.8, 0.8, 1); s.visible = false; F.scene.add(s); p.z = s; });
+  }
+  // Off to a spot, to do something there. Cats have their corner; Byte visits agents, drinks and plays.
+  function petSend(p, goal, act) { p.goal = goal; p.act = act; p.pose = 'walk'; p.stuck = 0; }
+  function petPlan(p, t) {
+    const free = i => i !== p.at && !N.pets.some(q => q !== p && (q.goal === i || q.at === i || q.to === i));
+    // Cats don't go far when they can help it.
+    const here = SPOTS[p.at], roam = () => { const all = SPOTS.map((s, i) => i).filter(i => SPOTS[i].roam && free(i)), by = all.filter(i => flat(SPOTS[i], here) < 9), o = p.kind === 'cat' && by.length ? by : all; return o[Math.floor(Math.random() * o.length)]; };
+    if (p.kind === 'cat') {
+      const r = Math.random(), eat = p.greedy ? 0.34 : 0.2;
+      const [goal, act] = r < eat ? [FOOD, 'eat'] : r < eat + 0.2 ? [SCRATCH, 'scratch'] : r < eat + 0.32 ? [LITTER, 'litter'] : [-1, ''];
+      if (goal >= 0 && act !== p.lastAct && free(goal)) { p.lastAct = act; return petSend(p, goal, act); }
+      return petSend(p, roam(), ['sit', 'sleep', 'flop'][Math.floor(Math.random() * 3)]);
+    }
+    if (t > (N.nextGame || 0) && startFetch(t)) return;
+    if (Math.random() < 0.15 && free(FOOD)) return petSend(p, FOOD, 'drink');
+    const busy = [...F.bots.values()].filter(b => b.work && !b.work.done), b = busy[Math.floor(Math.random() * busy.length)], s = b ? nearestSpot(b.pos.x, b.pos.z) : -1;
+    p.visit = b && free(s) ? b : null; petSend(p, p.visit ? s : roam(), 'sit');
+  }
+  const STAY = { sit: [6, 13], sleep: [10, 20], flop: [7, 13], eat: [7, 11], drink: [4, 6], scratch: [5, 8], litter: [7.5, 8.5] };
+  function strokePet(p) { const t = performance.now() / 1000; T1.copy(p.g.position).setY(2); burst(T1, ['#ff7a9a', '#ffb3c6'], 14, 2.4); p.loved = t + 5; if (p.kind === 'cat' && p.pose !== 'litter') p.held = t + 5; }
+
+  function petStep(p, t, dt) {
+    if (!p.ready) { p.ready = true; p.until += t; }
+    const g = p.g, cat = p.kind === 'cat', held = t < (p.held || 0);
+    let moving = false, face = null;
+    if (p.pose === 'walk' && !held) {
+      // Straight through each spot on the way with whatever is left of this frame's stride. Stopping for even one
+      // frame at a spot turned the pet to face front and back again: a twitch.
+      let left = (cat ? 0.95 : 4.6) * dt; face = g.rotation.y;
+      for (let hop = 0; hop < 4; hop++) {
+        const s = SPOTS[p.to], dx = s.x - g.position.x, dz = s.z - g.position.z, d = Math.hypot(dx, dz), v = Math.min(d, left);
+        if (d > 0.001) { g.position.x += dx / d * v; g.position.z += dz / d * v; left -= v; face = Math.atan2(dx, dz); moving = true; }
+        if (d - v > 0.001) break;
+        p.at = p.to;
+        if (p.at === p.goal) {
+          p.pose = p.act; p.since = t; const [a, b] = STAY[p.act] || [3, 6]; p.until = t + (!cat && p.act === 'sit' ? rnd(3, 6) : rnd(a, b)); moving = false;
+          if (p.visit && !cat && p.act === 'sit') { p.visit.happyUntil = t + 1.3; p.loved = t + 2; p.visit = null; }
+          break;
+        }
+        const n = nextSpot(p, p.goal);
+        if (n >= 0) { p.to = n; p.stuck = 0; if (left > 0.001) continue; break; }
+        p.stuck += dt;                                                   // the way is taken: wait, then try something else
+        if (p.stuck > (p.game ? 6 : 1.5)) {
+          p.stuck = 0;
+          if (p.game) endFetch();
+          else { const o = SPOTS[p.at].next.filter(m => SPOTS[m].roam && wayClear(p, p.at, m)); if (o.length && Math.random() < 0.7) petSend(p, o[Math.floor(Math.random() * o.length)], 'sit'); else petPlan(p, t); }
+        }
+        break;
+      }
+    } else if (!held && !p.game && t > p.until) petPlan(p, t);
+    const pose = held ? 'flop' : p.pose === 'walk' && !moving && p.stuck > 0.25 ? 'sit' : p.pose;
+    if (face == null) face = pose === 'scratch' ? -Math.PI / 2 : pose === 'eat' || pose === 'drink' || pose === 'litter' ? 0 : p.look ?? (pose === 'flop' ? 0.9 : 0.25);
+    let turn = face - g.rotation.y; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); g.rotation.y += turn * Math.min(1, dt * (cat ? 4 : 9));
+    (cat ? catPose : dogPose)(p, pose, t, dt);
+  }
+  function catPose(p, pose, t, dt) {
+    const walk = pose === 'walk', sleep = pose === 'sleep', flop = pose === 'flop', sit = pose === 'sit', scratch = pose === 'scratch', eat = pose === 'eat', litter = pose === 'litter', since = t - (p.since || 0);
+    const k = Math.min(1, dt * 5), f = t * 7.5 + p.phase, B = p.body, breathe = Math.sin(t * 2.2 + p.phase), dig = litter && (since < 1.8 || p.until - t < 1.8);
+    p.legs.forEach((l, i) => { l.visible = !(sleep || flop || (scratch && i < 2)); l.rotation.x = walk ? Math.sin(f) * (i === 0 || i === 3 ? 0.5 : -0.5) : dig && i < 2 ? Math.sin(t * 16 + i * 3) * 0.7 : 0; });
+    p.paws.visible = scratch; p.paws.children.forEach((a, i) => { a.position.y = 0.25 + Math.sin(t * 9 + i * Math.PI) * 0.2; });
+    B.rotation.z = mix(B.rotation.z, flop ? 1.75 : walk ? Math.sin(f) * 0.13 : 0, walk ? 1 : k); B.rotation.x = mix(B.rotation.x, scratch ? -0.95 : sit ? -0.38 : litter && !dig ? -0.3 : eat ? 0.12 : 0, k);
+    B.position.y = mix(B.position.y, scratch ? 1.0 : sleep ? 0.5 : litter ? 0.72 : walk ? 0.68 + Math.abs(Math.sin(f)) * 0.05 : 0.66, k);
+    const j = walk ? Math.sin(f * 2) * 0.045 : dig ? Math.sin(t * 16) * 0.03 : breathe * 0.03; B.scale.set(1 + j + (sleep ? 0.1 : 0), 1 - j - (sleep ? 0.12 : 0), 1);
+    p.head.rotation.x = mix(p.head.rotation.x, eat ? 0.75 + Math.sin(t * 7) * 0.12 : sleep ? 0.45 : sit ? 0.3 : scratch ? 0.55 : dig ? 0.4 : 0, eat ? 0.4 : k); p.head.position.y = mix(p.head.position.y, eat ? 0.2 : 0.52, k);
+    p.head.rotation.z = walk ? -B.rotation.z * 0.7 : Math.sin(t * 0.6 + p.phase) * 0.1; p.tail.rotation.z = Math.sin(t * (scratch ? 8 : walk ? 3 : 1.4) + p.phase) * 0.45;
+    if (dig && Math.random() < 0.35) puff(T1.set(p.g.position.x + rnd(-0.5, 0.5), 0.4, p.g.position.z + 0.6), '#8a7a5c', 0.6, rnd(-1.5, 1.5), rnd(1.5, 3), rnd(-0.5, 1.2), 8);
+    if (scratch && Math.random() < 0.12) puff(T1.set(-5.75, rnd(1.2, 2), 12.4 + rnd(-0.3, 0.3)), '#a8804c', 0.7, rnd(0.2, 1), rnd(0, 1), rnd(-0.6, 0.6), 5);
+    const u = (t * 0.3 + p.phase) % 1; p.z.visible = sleep; if (sleep) { p.z.position.set(p.g.position.x + 0.6 + u * 0.5, 1.9 + u * 1.4, p.g.position.z); p.z.material.opacity = Math.sin(u * Math.PI); }
+    const shut = sleep || t < (p.loved || 0) || (litter && !dig); const e = shut ? 0.12 : Math.sin(t * 0.8 + p.phase * 2) > 0.98 ? 0.1 : 1.15; p.eyes.forEach(x => { x.scale.y = e; });
+  }
+  function dogPose(p, pose, t, dt) {
+    const walk = pose === 'walk', drink = pose === 'drink', B = p.body, f = t * 20 + p.phase, k = Math.min(1, dt * 8);
+    p.legs.forEach((l, i) => { l.rotation.x = walk ? Math.sin(f) * (i ? -0.7 : 0.7) : 0; });
+    B.position.y = walk ? Math.abs(Math.sin(f)) * 0.1 : p.game && p.game.phase === 'wind' ? Math.abs(Math.sin(t * 10)) * 0.18 : 0; B.rotation.x = mix(B.rotation.x, walk || drink ? 0 : -0.16, k);
+    p.tail.rotation.z = Math.sin(t * (walk ? 9 : 16)) * 0.6; p.head.rotation.z = walk || drink ? 0 : Math.sin(t * 1.3) * 0.22; p.head.rotation.x = mix(p.head.rotation.x, drink ? 0.7 + Math.sin(t * 9) * 0.1 : 0, k); p.head.position.y = mix(p.head.position.y, drink ? 0.75 : 1.08, k);
+  }
+
+  // ---- fetch: a resting agent throws a ball for Byte, two to four times ----
+  function startFetch(t) {
+    const dog = N.dog, side = HQ_SIDE.filter(i => !N.pets.some(q => q !== dog && (q.at === i || q.to === i || q.goal === i))); if (!side.length) return false;
+    const spot = side[Math.floor(Math.random() * side.length)], s = SPOTS[spot];
+    const bot = [...F.bots.values()].filter(resting).sort((a, b) => flat(a.pos, s) - flat(b.pos, s))[0]; if (!bot) return false;
+    N.game = dog.game = { bot, spot, phase: 'call', left: 2 + Math.floor(Math.random() * 3), at: t }; petSend(dog, spot, 'sit'); dog.visit = null; dog.look = Math.atan2(bot.pos.x - s.x, bot.pos.z - s.z);
+    bot.playMsg = '🎾 Here, Byte!'; assignBots(); N.ball.visible = true; return true;
+  }
+  const resting = b => !b.lap && b.kind === 'hq' && b.want === 'hq' && !b.golf && !b.asking && !(b.work && !b.work.done) && flat(b.pos, b.target) < 0.1;
+  function endFetch() {
+    const G = N.game; if (!G) return; N.game = null; N.dog.game = null; N.dog.look = null; N.dog.until = performance.now() / 1000 + 2; N.nextGame = performance.now() / 1000 + rnd(40, 90); if (N.dog.pose === 'walk') { N.dog.goal = N.dog.to; N.dog.act = 'sit'; }
+    N.ball.visible = false; G.bot.playMsg = ''; assignBots();
+  }
+  const handOf = b => b.group.localToWorld(T2.set(0.5, 1.55, 0.35));
+  function fetchStep(t, dt) {
+    const G = N.game; if (!G) return; const b = G.bot, dog = N.dog, B = N.ball.position, u = t - G.at;
+    if (!resting(b) || u > 25) { endFetch(); return; }                    // called away to work, or the way is blocked
+    const aim = G.target != null ? SPOTS[G.target] : dog.g.position; let turn = Math.atan2(aim.x - b.pos.x, aim.z - b.pos.z) - (G.face ?? b.group.rotation.y); turn = Math.atan2(Math.sin(turn), Math.cos(turn)); G.face = (G.face ?? b.group.rotation.y) + turn * Math.min(1, dt * 6); b.group.rotation.y = G.face;
+    const there = dog.pose !== 'walk' && dog.at === dog.goal, go = phase => { G.phase = phase; G.at = t; };
+    if (G.phase === 'call') { b.arms[1].rotation.x = -2.6 + Math.sin(t * 8) * 0.25; B.copy(handOf(b)); if (there && dog.at === G.spot) go('wind'); }
+    else if (G.phase === 'wind') {                                         // arm back, then through
+      b.arms[1].rotation.x = u < 0.7 ? -2.6 - u * 0.9 : Math.min(-1, -3.2 + (u - 0.7) * 11); B.copy(handOf(b));
+      if (u > 0.9) {
+        const o = SPOTS.map((s, i) => i).filter(i => SPOTS[i].roam && SPOTS[i].x > 0 && nextSpot(dog, i) >= 0 && !N.pets.some(q => q !== dog && (q.goal === i || q.at === i || q.to === i))); if (!o.length) { if (u > 8) endFetch(); return; }   // hold on until there's room to run
+        G.target = o[Math.floor(Math.random() * o.length)]; G.from = B.clone(); G.T = 0.9 + flat(G.from, SPOTS[G.target]) * 0.045; go('fly'); petSend(dog, G.target, 'sit');
+      }
+    } else if (G.phase === 'fly') {                                        // up and over, then two bounces to a stop
+      const s = SPOTS[G.target], T = G.T, v = Math.min(1, u / (T * 1.6)), x = Math.min(1, u / T); b.arms[1].rotation.x = -0.4;
+      B.x = mix(G.from.x, s.x, 1 - (1 - v) * (1 - v)); B.z = mix(G.from.z, s.z + 0.9, 1 - (1 - v) * (1 - v)); N.ball.rotation.x += dt * 9;
+      B.y = x < 1 ? mix(G.from.y, 0.25, x) + Math.sin(x * Math.PI) * 4.2 : 0.25 + Math.abs(Math.sin((u - T) / (T * 0.6) * Math.PI * 2)) * 1.1 * (1 - v);
+      if (v >= 1 && there) { go('back'); petSend(dog, G.spot, 'sit'); }
+    } else if (G.phase === 'back') { dog.head.localToWorld(B.set(0, -0.24, 0.62)); if (there && dog.at === G.spot) { G.from = B.clone(); go('give'); } }
+    else if (G.phase === 'give') {                                         // back to the thrower's hand
+      const v = Math.min(1, u / 0.6); B.lerpVectors(G.from, handOf(b), v); B.y += Math.sin(v * Math.PI) * 1.5; b.arms[1].rotation.x = -2;
+      if (v >= 1) { G.target = null; if (--G.left > 0) { const msg = ['🎾 Good dog!', '🎾 Again!', '🎾 Fetch!'][G.left % 3]; if (b.playMsg !== msg) { b.playMsg = msg; assignBots(); } go('wind'); } else { b.happyUntil = t + 2; dog.loved = t + 2; burst(T1.copy(dog.g.position).setY(2), ['#ff7a9a', '#ffb3c6'], 10, 2); endFetch(); } }
+    }
+  }
+  // Agents on the move step round a pet instead of through it.
+  function roundPets(b, dt) {
+    if (flat(b.pos, b.target) < 0.1) return;
+    for (const p of N.pets) {
+      const dx = b.pos.x - p.g.position.x, dz = b.pos.z - p.g.position.z, d = Math.hypot(dx, dz) || 0.01; if (d > 1.9) continue;
+      const tx = b.target.x - b.pos.x, tz = b.target.z - b.pos.z, L = Math.hypot(tx, tz) || 1, side = tx * dz - tz * dx > 0 ? 1 : -1, push = (1.9 - d) * 7 * dt;
+      b.pos.x += (dx / d * 0.7 - tz / L * side) * push; b.pos.z += (dz / d * 0.7 + tx / L * side) * push;
+    }
+  }
+
+  // ---- the drone: patrols with a scanning light, and flies finished files to the shelf ----
+  function initDrone() {
+    const D = N.drone = new THREE.Group(), hull = new THREE.Group(); hull.add(at(rbox(0.9, 0.32, 0.9, 0.14, 0xdfe4f5), 0, 0, 0), at(rbox(0.5, 0.14, 0.1, 0.03, 0x0e1030), 0, 0.02, 0.45)); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([x, z]) => { const a = at(rbox(0.12, 0.08, 0.95, 0.03, 0x8089a8), x * 0.45, 0.04, z * 0.45); a.rotation.y = x * z * Math.PI / 4; hull.add(a, at(cyl(0.06, 0.06, 0.24, 0x59607a, 8), x * 0.78, 0.12, z * 0.78)); }); D.add(hull); bake(hull);
+    const dg = new THREE.CircleGeometry(0.46, 20).rotateX(-Math.PI / 2), dm = new THREE.MeshBasicMaterial({ color: GLOWC, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false }); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([x, z]) => D.add(at(new THREE.Mesh(dg, dm), x * 0.78, 0.26, z * 0.78)));
+    N.lamp = glow(GLOWC, 1.5, 1); N.lamp.position.set(0, -0.15, 0.4); D.add(N.lamp); N.scan = new THREE.Mesh(new THREE.ConeGeometry(1.5, 5, 24, 1, true), new THREE.MeshBasicMaterial({ color: GLOWC, transparent: true, opacity: 0.09, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })); N.scan.position.y = -2.6; D.add(N.scan);
+    N.load = at(rbox(0.85, 0.6, 0.7, 0.05, 0xffffff), 0, -0.6, 0); N.load.visible = false; D.add(N.load); D.scale.setScalar(1.3); D.position.set(12, 5.2, 9); F.scene.add(D);
+  }
+  function droneStep(t, dt) {
+    const D = N.drone, P = D.position; if (!N.trip && N.queue.length) N.trip = { ...N.queue.shift(), leg: 0 }; const T = N.trip;
+    if (T && N.zap) endZap(20);                                            // deliveries come first
+    if (T) T.leg ? T1.set(13.5, 3, 13) : T1.copy(T.from).setY(4.4); else if (!zapStep(t)) T1.set(5 + Math.cos(t * 0.16) * 12, 5.2 + Math.sin(t * 0.9) * 0.3, 3.5 + Math.sin(t * 0.32) * 7);
+    T2.copy(T1).sub(P); const d = T2.length(), top = T ? 9 : N.zap ? 6.5 : 3.2; T2.multiplyScalar(Math.min(top, d * 2.2) / Math.max(d, 0.001)); N.dv.lerp(T2, Math.min(1, dt * 3)); P.addScaledVector(N.dv, dt); D.rotation.z = -N.dv.x * 0.045; D.rotation.x = N.dv.z * 0.045; N.scan.visible = !T; N.lamp.material.opacity = 0.6 + Math.sin(t * 6) * 0.4;
+    if (N.dv.length() > 1.5 && Math.random() < 0.3) puff(P, GLOWC, 0.7);
+    if (T && d < 0.5) { if (!T.leg) { T.leg = 1; N.load.visible = true; N.load.material.color.set(T.color); } else { N.load.visible = false; addParcel(T.color); setShelf(); burst(new V3(13.5, 1.6, 13), [T.color, '#ffffff'], 16, 2.5); N.trip = null; } }
+  }
+
+  // ---- inspections: every so often the drone goes and looks at an agent. Working: a green light and it moves on.
+  // Doing nothing: a zap, which has them jump, run a lap of the office and come back to their pad ----
+  const LAP = [[-7, -14], [19, -14], [19, -5.6], [14.4, -3.6], [14.4, 10.2], [-7, 10.2]];   // clear of the desks and machines
+  function initZap() {
+    const g = new THREE.BufferGeometry(), idx = []; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(24 * 3), 3)); for (let i = 0; i < 11; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); g.setIndex(idx);
+    N.bolt = new THREE.Mesh(g, additive('#d6f0ff', 1)); N.bolt.frustumCulled = false; N.bolt.visible = false; N.bolt.renderOrder = 12; F.scene.add(N.bolt);
+    N.shock = glow('#8fd0ff', 3.4, 0.9); N.shock.visible = false; F.scene.add(N.shock); N.nextZap = performance.now() / 1000 + rnd(15, 30);
+  }
+  function drawBolt(from, to) {
+    const a = N.bolt.geometry.attributes.position; RIGHT.setFromMatrixColumn(F.camera.matrixWorld, 0);
+    for (let i = 0; i < 12; i++) { const u = i / 11, j = i && i < 11 ? 0.42 : 0, w = 0.13 * (1 - u * 0.55); T2.lerpVectors(from, to, u); T2.x += rnd(-j, j); T2.y += rnd(-j, j) * 0.4; T2.z += rnd(-j, j); a.setXYZ(i * 2, T2.x - RIGHT.x * w, T2.y, T2.z - RIGHT.z * w); a.setXYZ(i * 2 + 1, T2.x + RIGHT.x * w, T2.y, T2.z + RIGHT.z * w); }
+    a.needsUpdate = true;
+  }
+  const lazing = b => resting(b) && !(N.game && N.game.bot === b) && t0() > (b.happyUntil || 0), t0 = () => performance.now() / 1000;
+  function endZap(wait) { N.zap = null; N.bolt.visible = N.shock.visible = false; N.lamp.material.color.set(GLOWC); N.scan.material.color.set(GLOWC); N.nextZap = t0() + wait; }
+  // Where the drone should be for an inspection (into T1), or false when there isn't one on.
+  function zapStep(t) {
+    if (!N.zap) {
+      if (t < N.nextZap) return false;
+      const all = [...F.bots.values()], busy = all.filter(b => b.work && !b.work.done && flat(b.pos, b.target) < 0.1), idle = all.filter(lazing), near = idle.filter(b => b.pos.x > -11), from = busy.length && Math.random() < 0.35 ? busy : near.length ? near : idle;
+      if (!from.length) { N.nextZap = t + 10; return false; }
+      N.zap = { b: from[Math.floor(Math.random() * from.length)], phase: 'go', at: t, redraw: 0 };
+    }
+    const Z = N.zap, b = Z.b, P = N.drone.position, working = b.work && !b.work.done;
+    T1.set(b.pos.x + 1.5, 5, b.pos.z + 1.1); const u = t - Z.at, go = phase => { Z.phase = phase; Z.at = t; };
+    if (Z.phase === 'go') { if (flat(b.pos, b.target) > 0.1 || u > 12) { endZap(rnd(8, 15)); return false; } if (P.distanceTo(T1) < 0.7) go('look'); }
+    else if (Z.phase === 'look') {
+      const c = working ? '#8dff7a' : '#ff5040'; N.lamp.material.color.set(c); N.scan.material.color.set(c);
+      if (u > 1.5) { if (working) { b.happyUntil = t + 1; endZap(rnd(20, 40)); return false; } if (!lazing(b)) { endZap(rnd(8, 15)); return false; } go('bolt'); b.lap = { phase: 'jump', at: t, i: 0 }; b.playMsg = '⚡ Yikes!'; assignBots(); headAt(b, T2); burst(T2.clone(), ['#8fd0ff', '#ffffff', '#ffe27a'], 26, 4); }
+    } else {
+      const hit = headAt(b, Z.hit || (Z.hit = new V3())); N.bolt.visible = N.shock.visible = u < 0.5; N.bolt.material.opacity = Math.max(0, 1 - u / 0.5); N.shock.position.copy(hit); N.shock.material.opacity = 0.9 * N.bolt.material.opacity;
+      if (t > Z.redraw && (!STILL.matches || !Z.redraw)) { Z.redraw = t + 0.07; drawBolt(Z.from || (Z.from = P.clone().setY(P.y - 0.3)), hit); }
+      if (u > 1.2) { endZap(rnd(45, 100)); return false; }
+    }
+    return true;
+  }
+  // The jump, then the lap. Work, a question or a turn at golf ends it on the spot.
+  function lapStep(b, t) {
+    const L = b.lap; if (!L) return;
+    if (b.want !== 'hq' || b.kind !== 'hq' || b.golf) { b.lap = null; b.playMsg = ''; return; }
+    const u = t - L.at;
+    if (L.phase === 'jump') {
+      const v = Math.min(1, u / 0.75); b.body.position.y = Math.sin(v * Math.PI) * 1.5; b.body.rotation.z = Math.sin(t * 45) * 0.12 * (1 - v); b.arms[0].rotation.x = b.arms[1].rotation.x = -2.9; b.eyes.forEach(e => { e.scale.y = 2; });
+      if (u > 0.85) { L.phase = 'run'; b.playMsg = '🏃 Going, going!'; assignBots(); b.target.set(-7, b.pos.y, b.pos.z); L.out = b.pos.z; }
+      return;
+    }
+    b.arms[0].rotation.x = -2.5 + Math.sin(t * 17) * 0.5; b.arms[1].rotation.x = -2.5 - Math.sin(t * 17) * 0.5; if (Math.random() < 0.12) puff(headAt(b, T2), '#8fd0ff', 0.6, rnd(-1, 1), rnd(0.5, 2), rnd(-1, 1), 4);
+    if (flat(b.pos, b.target) > 0.5) return;
+    // Out to the walkway, round the six corners, back along the walkway to their row, and home.
+    if (L.i < LAP.length) { b.target.set(LAP[L.i][0], b.pos.y, LAP[L.i][1]); L.i++; }
+    else if (L.i === LAP.length) { b.target.set(-7, b.pos.y, L.out); L.i++; }
+    else { b.target.copy(F.pads[b.home].pos); b.lap = null; b.playMsg = ''; assignBots(); }
+  }
+
+  // ---- each frame, after the bots have moved ----
+  function nightFrame(t, dt) {
+    N.quiet = voiceBusy(); const talk = statusEl.classList.contains('speaking') ? Math.abs(Math.sin(t * 7.3) * Math.sin(t * 2.9 + 1)) : 0;
+    N.mark.rotation.y = Math.sin(t * 0.5) * 0.5; N.mark.scale.setScalar(1 + talk * 0.16); N.aura.material.opacity = 0.25 + talk * 0.5;
+    N.rings.forEach((r, i) => { r.rotation.z = t * (i === 1 ? 0.5 : -0.2); if (i === 2) r.rotation.x = Math.sin(t * 0.4) * 0.5; r.scale.setScalar(1 + talk * 0.07 * (i + 1)); });
+    let n = 0, asker = null; const shade = (p, y, s) => { if (n < 64) { M4.makeScale(s, 1, s); M4.setPosition(p.x, y, p.z); N.shades.setMatrixAt(n++, M4); } };
+    for (const b of F.bots.values()) {
+      const happy = t < b.happyUntil; b.happy.visible = happy; b.eyes.forEach(e => { e.visible = !happy; });
+      roundPets(b, dt); lapStep(b, t);
+      if (happy) { b.body.position.y = Math.abs(Math.sin(t * 9 + b.phase)) * 0.45; b.arms[0].rotation.x = -2.8 + Math.sin(t * 12) * 0.2; b.arms[1].rotation.x = -2.8 + Math.cos(t * 12) * 0.2; }
+      if (b.asking && !asker) asker = b; if (b.bubble) b.bubble.visible = !following || following === b.name; shade(b.pos, b.pos.y > 0.2 ? b.pos.y + 0.03 : 0.07, 1.25);
+    }
+    fetchStep(t, dt); N.pets.forEach(p => { petStep(p, t, dt); shade(p.g.position, 0.075, p.kind === 'cat' ? 1.9 : 1.4); }); N.shades.count = n; N.shades.instanceMatrix.needsUpdate = true;
+    F.pads.forEach((p, i) => {
+      const e = p.mesh.material.emissiveIntensity; TMPC.copy(p.mesh.material.emissive).multiplyScalar(e * 0.75); TMPC.r += 0.05; TMPC.g += 0.04; TMPC.b += 0.12; N.pads.setColorAt(i, TMPC);
+      if (p.mark.visible !== N.markOn[i]) { N.markOn[i] = p.mark.visible; N.marks.setMatrixAt(i, p.mark.visible ? p.mark.matrix : ZERO); N.marks.instanceMatrix.needsUpdate = true; } });
+    N.pads.instanceColor.needsUpdate = true;
+    droneStep(t, dt); cardsStep(t, dt); flyersStep(dt); particlesStep(dt);
+    N.beacon.visible = !!asker; if (asker) { N.beacon.position.set(asker.pos.x, 15, asker.pos.z); N.beacon.material.opacity = 0.16 + Math.sin(t * 4) * 0.08; }
+    const u = N.pulse ? (t - N.pulse) / 2.2 : 1; N.wave.visible = u < 1; if (u < 1) { N.wave.scale.setScalar(1 + u * 34); N.wave.material.opacity = 1 - u; }
+    // Going in close on one bot, and back out.
+    const k = Math.min(1, dt * 2.6), b = following && F.bots.get(following);
+    if (b) { F.target.lerp(T1.set(b.pos.x + 1.2, b.pos.y + 1.2, b.pos.z), k); F.dist = mix(F.dist, 19, k); F.pitch = mix(F.pitch, 0.95, k); }
+    else if (wide) { F.target.lerp(wide.target, k); F.dist = mix(F.dist, wide.dist, k); F.pitch = mix(F.pitch, wide.pitch, k); if (Math.abs(F.dist - wide.dist) < 0.1) wide = null; }
+  }
+  function follow(name) {
+    if (name && !following && !wide) wide = { target: F.target.clone(), dist: F.dist, pitch: F.pitch };
+    following = name;
+  }
+  // A click on a card goes in close (again to come back out); on a pet, strokes it. Bots open their chat as before.
+  function officePick(ray) {
+    const hit = ray.intersectObjects([...N.pets.map(p => p.g), ...[...N.cards.values()].filter(c => c.s.visible).map(c => c.s)], true)[0]; if (!hit) return null;
+    if (hit.object.userData.card) return { card: hit.object.userData.card }; let o = hit.object; while (o && !o.userData.pet) o = o.parent; return o ? { pet: o.userData.pet } : null;
+  }
+  function officeClick(x) { if (x.pet) strokePet(x.pet); else follow(following === x.card ? null : x.card); }
+
+  function nextCrewFrame() {
+    crewFrame = requestAnimationFrame(function tick(now) {
+      if (!crewOpen) return;
+      const quiet = voiceBusy(), gap = now - lastDraw;
+      if (gap < 1000 / (quiet ? OFFICE_FPS_VOICE : OFFICE_FPS) - 3) { crewFrame = requestAnimationFrame(tick); return; }
+      lastDraw = now;
+      // Falling behind for a while: draw at a lower resolution rather than hog the computer.
+      late = !quiet && gap > 55 && gap < 400 ? late + 1 : Math.max(0, late - 0.5);
+      if (late > 25 && officeRatio > 0.75) { officeRatio = Math.max(0.75, officeRatio - 0.25); late = 0; sizeCrew(); }
+      drawCrew(now);
+    });
+  }
+  // Closed for a few minutes: give the memory back. The office is built again when it's next opened.
+  function freeOffice() {
+    if (crewOpen || !F) return;
+    F.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); [].concat(o.material || []).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); });
+    F.renderer.renderLists.dispose(); flyers.length = 0; following = wide = null; F = N = P = null;
   }
 
   // ---- tutorial: Halo shows you round ----------------------------------------------------
@@ -9076,7 +9599,7 @@ const tc = THEME.colour;
     { id: 't.activity', ch: 'topbar', target: () => tActivity.el,
       say: 'Vault activity shows how busy your notes have been, and opens your recent meetings.' },
     { id: 't.crew', ch: 'topbar', target: () => [tCrew.el, crewEl], do: () => openCrew(),
-      say: "Current work opens the office environment. This gives you a visual of what work is being done by your agent team. Each member is represented by a bot: when they're working, they walk to the machine for their task, and a small bubble above the agent describes the task they're working on. Beware: if you allow them to play too much golf, they get lazy!" },
+      say: "Current work opens the office environment. This gives you a visual of what work is being done by your agent team. Each member is represented by a bot: when they're working, they walk to the machine for their task, and a card above the agent shows the task, the step they're on, and how busy they are. Click a card to go in close, or a bot to chat. Beware: if you allow them to play too much golf, they get lazy!" },
     // Your team at work
     { id: 'k.tray', ch: 'team', target: () => jobsEl.querySelector('.team-open') || jobsEl,
       say: "When you hand me work, it appears here in the tray with its progress, and I tell you when it's done." },

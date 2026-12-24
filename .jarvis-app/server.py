@@ -4092,7 +4092,7 @@ def track_event(job, event):
         if name in ("Agent", "Task"):   # Larry handing work to a specialist: name its context row
             who = (args.get("subagent_type") or args.get("description") or "Subagent").split()[0]
             agents[block.get("id")] = {"name": who[:1].upper() + who[1:], "used": 0, "peak": 0,
-                                       "window": CONTEXT_WINDOW, "calls": 0, "done": False,
+                                       "window": CONTEXT_WINDOW, "calls": 0, "done": False, "since": time.time(),
                                        "task": str(args.get("description") or "")[:120],
                                        "project": guess_project(args.get("description")) or guess_project(args.get("prompt"))
                                                   or agent.get("project") or job.get("project"),
@@ -4130,7 +4130,7 @@ def current_work():
     finished in the last 20 seconds stay in so their agents can be seen wrapping up."""
     now, rows = time.time(), []
 
-    def add(source, sid, agents, status, task, project, activity):
+    def add(source, sid, agents, status, task, project, activity, started=None):
         for key, a in list(agents.items()):
             if key != "main" and not a.get("calls") and not a.get("task"):
                 continue
@@ -4138,13 +4138,16 @@ def current_work():
                          "project": a.get("project") or project or "General",
                          "task": a.get("task") or task or "",
                          "activity": a.get("activity") or (activity if key == "main" else ""),
+                         "calls": a.get("calls") or 0,   # model steps so far: the office graphs its rise
+                         "started": a.get("since") or (started if key == "main" else None),
                          "done": bool(a.get("done")) or status != "running"})
 
     with _jobs_lock:
         jobs = list(_jobs.values())
     for j in jobs:
         if j["status"] == "running" or (j.get("finished") or 0) > now - 20:
-            add("job", j["id"], j["agents"], j["status"], j["task"], j.get("project"), j.get("activity"))
+            add("job", j["id"], j["agents"], j["status"], j["task"], j.get("project"), j.get("activity"),
+                j.get("started"))
     with _agent_lock:
         chats = list(_agent_chats.values())
     running_jobs = {j["id"] for j in jobs if j["status"] == "running"}
