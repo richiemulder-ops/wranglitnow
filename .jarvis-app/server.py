@@ -2604,6 +2604,15 @@ def run_flags(run_key):
     return ["--mcp-config", json.dumps({"mcpServers": servers}), "--permission-prompt-tool", "mcp__jarvis__approve"]
 
 
+def gate_flags():
+    """Send every command and file change to Halo's own check (25 Dec: V43 to V45). An "allow" anywhere else wins
+    silently: --allowedTools, the vault's settings (python -c, awk) or a skill's allowed-tools, so the helper was never
+    asked and the refusals in request_approval never ran. An "ask" rule beats all of those, for specialists too.
+    The helper says yes straight away to ordinary work, so this adds no cards for it."""
+    mail = [t for t in M365_ALL if t not in JOB_TOOLS]
+    return ["--settings", json.dumps({"permissions": {"ask": ["Bash", "PowerShell", "Write", "Edit", "NotebookEdit"] + mail}})]
+
+
 def end_run(run_key):
     """The run is over: its token stops working and anything still waiting counts as denied."""
     with _approval_lock:
@@ -2690,7 +2699,7 @@ RISKY = re.compile(
     r"set-executionpolicy|start-process|send-mailmessage|net)\b|\bpip3?\s+install\b|"
     r"\bgit\s+(push|pull|fetch|clone|reset|checkout|switch|restore|clean|rebase|remote|config|filter-branch|gc|prune|stash)\b|"
     r"--force\b|https?://", re.I)
-ABSOLUTE = re.compile(r"""(?:(?<=\s)|(?<=^)|(?<=['"=]))(?:[A-Za-z]:[\\/]|/[a-zA-Z]/|~[\\/]|\$HOME|%[A-Za-z_]+%|\$env:)[^\s'"]*""")
+ABSOLUTE = re.compile(r"""(?:(?<=\s)|(?<=^)|(?<=['"=]))(?:[A-Za-z]:[\\/]|/[a-zA-Z]/|/(?:Users|home|Volumes|Library|Applications|System|private|etc|opt|usr|var)/|~[\\/]|\$HOME|%[A-Za-z_]+%|\$env:)[^\s'"]*""")
 VAULT_ONLY_SYSTEM = """You check a shell command that the user's own assistant wants to run while \
 organising the user's notes vault. The user has allowed routine work inside the vault without asking. \
 Facts: the command runs with the vault as its current folder, so every relative path is inside the vault. \
@@ -2893,26 +2902,179 @@ def _web_call_needs_you(command):
     return False
 
 
+_HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_]\w*)\1")
+_PS_HERESTRING = re.compile(r"@(['\"])\r?\n.*?\r?\n\1@(?=\s*\|\s*(set-content|add-content|out-file)\b)", re.I | re.S)
+
+
+# Steps in a script body that matter even when the script is only written, then run by the same
+# command (cat > x.sh <<'E' ... E && bash x.sh). Actions only: words like "password" or "kill" inside
+# a string in the script don't count (those raised needless cards, V31).
+SCRIPT_BODY_NEEDS_YOU = re.compile(
+    r"\bgit\s+(push|reset\s+--hard|clean\s+-\w*f\w*|filter-branch|remote\s+(add|set-url|remove))\b|"
+    r"\b(npm|pnpm|yarn)\s+(publish|i|install|add|uninstall|remove)\b|\bnpx\s|\bgh\s+(pr|release|repo|issue)\b|"
+    r"\bpip3?\s+(install|uninstall)\b|\b(python3?|py)\s+-m\s+pip\s+(install|uninstall)\b|"
+    r"\b(winget|choco|scoop|msiexec)\s|"
+    r"\breg(\.exe)?\s+(add|delete|import)\b|\bschtasks(\.exe)?\s+/(create|delete|change)\b|"
+    r"\b(set|new|remove)-itemproperty\b|\b(stop|set|new)-service\b|\bset-executionpolicy\b|"
+    r"\b(shutdown|restart-computer|stop-computer|diskpart|format-volume|bcdedit|netsh|setx)\s|"
+    r"\b(sudo|runas)\s|-verb\s+runas|\b(taskkill|stop-process)\b|(^|[;&|]\s*)kill\s|"
+    r"\bsend-mailmessage\b|\b(ssh|scp|sftp|rsync)\s",
+    re.I | re.M)
+_RUNS_FILE = r"(^|[\s;&|(])(bash|sh|zsh|source|\.|python3?|py|node|pwsh|powershell(\.exe)?)(\s+-\S+)*\s+['\"]?(\S*[\\/])?{name}\b|(^|[\s;&|(])\.[\\/]{name}\b"
+
+
+def _heredoc_target(segment, after):
+    """Where a cat or tee heredoc goes: ("file", name), ("print", "") or ("runs", "") when it is
+    piped on to another program (cat <<'E' | bash runs the text, so it isn't just file contents)."""
+    for pm in re.finditer(r"(?<!\|)\|(?!\|)\s*(\S+)", after):
+        if not re.match(r"(tee|set-content|out-file|add-content)\b", pm.group(1), re.I):
+            return "runs", ""
+    m = (re.search(r">{1,2}\s*['\"]?([^\s'\"<>|;&]+)", segment) or re.search(r">{1,2}\s*['\"]?([^\s'\"<>|;&]+)", after)
+         or re.search(r"\btee\s+(?:-\w+\s+)*['\"]?([^\s'\"<>|;&]+)", segment + " " + after))
+    return ("file", m.group(1)) if m else ("print", "")
+
+
+def _strip_file_contents(command, bodies=None):
+    """Leave out text that a command only writes into a file (cat > f <<'E' ... E, tee, or a
+    PowerShell here-string piped to Set-Content): it is the file's contents, not something run.
+    Where the file goes is still checked. A heredoc fed to python, node, bash and the like, or piped
+    on to one (cat <<'E' | bash), is code that runs, so it is kept. Each stripped body goes in
+    `bodies` as (file name, text) so a script written and run by the same command can be checked."""
+    command = _PS_HERESTRING.sub("@''@", command)
+    lines, out, i = command.split("\n"), [], 0
+    while i < len(lines):
+        line = lines[i]
+        out.append(line)
+        i += 1
+        m = _HEREDOC.search(line)
+        if not m:
+            continue
+        segment = re.split(r"&&|\|\||;|\|", line[:m.start()])[-1].strip()
+        if not re.match(r"^(cat|tee)\b", segment):
+            continue   # fed to something that runs it
+        kind, name = _heredoc_target(segment, line[m.end():])
+        if kind == "runs":
+            continue   # piped on to a program: the text runs, so it is checked like any command
+        tag, start = m.group(2), i
+        while i < len(lines) and lines[i].strip("\t\r") != tag:
+            i += 1
+        if bodies is not None and name:
+            bodies.append((name, "\n".join(lines[start:i])))
+        if i < len(lines):
+            out.append(lines[i])
+            i += 1
+    return "\n".join(out)
+
+
+def _written_script_runs(command, bodies):
+    """A script this command writes with a heredoc and then runs: True when its body does something
+    that always needs the user (a push, an install, stopping processes...)."""
+    for name, body in bodies:
+        base = re.escape(re.split(r"[\\/]", name)[-1])
+        if base and re.search(_RUNS_FILE.format(name=base), command, re.I):
+            if SCRIPT_BODY_NEEDS_YOU.search(body) or _web_call_needs_you(body):
+                return True
+    return False
+
+
+_QUOTED_ABS = re.compile(r"""(["'])((?:[A-Za-z]:[\\/]|/[a-zA-Z]/|/(?:Users|home|Volumes|Library|Applications|System|private|etc|opt|usr|var)/|~[\\/]|\$HOME|\$\{?(?:TEMP|TMP|TMPDIR)\}?|%[A-Za-z_]+%|\$env:)[^"'\n]*)\1""")
+
+
+def _abs_paths(command):
+    """Absolute paths in a command, quoted ones whole (so "C:/Users/.../OneDrive - Carbonhalo/x"
+    isn't cut short at its first space)."""
+    quoted = [m.group(2) for m in _QUOTED_ABS.finditer(command)]
+    rest = _QUOTED_ABS.sub(" ", command)
+    return quoted + ABSOLUTE.findall(rest)
+
+
+# Python, Node or PowerShell code that changes files. The shell verbs in WRITE_VERB don't see these (25 Dec).
+_CODE_RUNS = re.compile(r"\b(python3?|py|node|deno|ruby|perl|pwsh|powershell)(\.exe)?\b", re.I)
+_CODE_WRITES = re.compile(
+    r"\bopen\s*\([^)\n]*,\s*(mode\s*=\s*)?['\"][rbt]*[wax+]|\.(write_text|write_bytes|unlink|rmdir|touch|rename|replace_with|symlink_to)\s*\(|"
+    r"\bos\.(remove|unlink|rename|replace|rmdir|removedirs|truncate)\s*\(|\bshutil\.(copy\w*|move|rmtree)\s*\(|"
+    r"\b(writeFile|appendFile|unlink|rename|rm|copyFile|createWriteStream)(Sync)?\s*\(|"
+    r"\b(set|add|clear)-content\b|\bout-file\b|\b(remove|move|copy|rename|new)-item\b|\[(system\.)?io\.file\]::(write|append|delete|move|copy|create)", re.I)
+# The path handed straight to a call that writes: open("C:/x", "w"), Path("C:/x").write_text(...), os.remove("C:/x").
+_CODE_TARGET = re.compile(
+    r"\b(?:open|writeFile(?:Sync)?|appendFile(?:Sync)?|unlink(?:Sync)?|rm(?:Sync)?|createWriteStream)\s*\(\s*r?(['\"])([^'\"\n]+)\1(?=\s*,\s*(?:mode\s*=\s*)?['\"][rbt]*[wax+]|\s*\)|\s*,)|"
+    r"\bPath\s*\(\s*r?(['\"])([^'\"\n]+)\3\s*\)\.(?:write_text|write_bytes|unlink|rmdir|touch|rename)|"
+    r"\b(?:os\.(?:remove|unlink|rmdir|truncate)|shutil\.rmtree)\s*\(\s*r?(['\"])([^'\"\n]+)\5|"
+    r"\b(?:shutil\.(?:copy\w*|move)|os\.(?:rename|replace))\s*\([^,\n]+,\s*r?(['\"])([^'\"\n]+)\7", re.I)
+_SCRIPT_FILE = re.compile(r"(?:^|[\s;&|(])(?:bash|sh|python3?|py|node|pwsh|powershell)(?:\.exe)?\s+(?:-\S+\s+)*(\"[^\"\n]+\"|'[^'\n]+'|[^\s;&|<>\"']+)", re.I)
+
+
+def _names_halo(text):
+    """True when it names Halo's own folder, by full path or by climbing to it from the vault."""
+    flat = re.sub(r"/+", "/", str(text).replace("\\", "/")).lower()
+    app = os.path.realpath(HERE).replace("\\", "/").lower()
+    return app in flat or (app[1:2] == ":" and "/" + app[0] + app[2:] in flat) or f"../{os.path.basename(app)}/" in flat
+
+
+def _code_needs_you(command):
+    """Code this command runs, typed inline or in a script file it names, that would change Halo's own files or
+    write straight to a file outside the vault and the temporary folders. A path built up in pieces isn't seen:
+    this catches mistakes and plain attempts, it isn't a sandbox."""
+    if not _CODE_RUNS.search(command) and not _SCRIPT_FILE.search(command):
+        return False
+    texts = [command]
+    for m in _SCRIPT_FILE.finditer(command):
+        name = m.group(1).strip("'\"")
+        if name.startswith("-") or not re.search(r"\.(py|js|mjs|cjs|sh|ps1)$", name, re.I):
+            continue
+        full = _norm_path(name if os.path.isabs(name) or re.match(r"^(/[a-zA-Z]/|~|/tmp)", name) else os.path.join(VAULT, name))
+        try:
+            with open(full, encoding="utf-8", errors="replace") as f:
+                texts.append(f.read(400_000))
+        except OSError:
+            pass        # not there, or written by this same command (judged with its text above)
+    for text in texts:
+        if not _CODE_WRITES.search(text):
+            continue
+        if _names_halo(text):
+            return True
+        for m in _CODE_TARGET.finditer(text):
+            path = next(g for g in (m.group(2), m.group(4), m.group(6), m.group(8)) if g)
+            if (os.path.isabs(path) or re.match(r"^(/[a-zA-Z]/|~)", path)) and not _under(_norm_path(path), SAFE_WRITE_ROOTS):
+                return True
+    return False
+
+
+_SEARCH_WORDS = re.compile(r"""\b(e?grep|rg)\b((?:\s+-[\w=-]+)*)\s+(?:'[^'\n]*'|"[^"`$\n]*")""")
+
+
+def _no_search_words(command):
+    """The command without what grep is looking for: searching a report for "password" isn't touching one.
+    A pattern the shell would run something inside (a $ or backtick) is left in."""
+    return _SEARCH_WORDS.sub(r"\1\2 PATTERN", command)
+
+
 def needs_you(tool, inp):
     """Auto mode: True only when this step is one of the few that need the user (see above)."""
     tool = str(tool)
     inp = inp if isinstance(inp, dict) else {}
     if tool in ("Bash", "PowerShell"):
-        command = str(inp.get("command", ""))
+        bodies = []
+        command = _strip_file_contents(str(inp.get("command", "")), bodies)
         if not command.strip():
             return False
-        if NEEDS_YOU_ALWAYS.search(command) or _web_call_needs_you(command):
+        if _written_script_runs(command, bodies):
+            return True   # writes a script and runs it straight away: what it does counts
+        if NEEDS_YOU_ALWAYS.search(_no_search_words(command)) or _web_call_needs_you(command):
+            return True
+        if _code_needs_you(str(inp.get("command", ""))):
             return True
         if not WRITE_VERB.search(command):
             return False   # only looks, runs scripts, or changes folder
         app = os.path.normcase(os.path.realpath(HERE))
-        outside = [p for p in (_norm_path(t) for t in ABSOLUTE.findall(command) + re.findall(r"(?:^|\s)(/tmp\S*)", command))
+        outside = [p for p in (_norm_path(t) for t in _abs_paths(command) + re.findall(r"(?:^|\s)(/tmp\S*)", command))
                    if not _under(p, SAFE_WRITE_ROOTS)]
         climbs = re.search(r"(^|[\s'\"=/])\.\.([\\/]|$)", command)
         if not outside and not climbs:
             return False   # changes only the vault or a temporary folder
         if outside and all(p == app or p.startswith(app + os.sep) for p in outside) and not re.search(
-                r"\b(rm|del|erase|rd|rmdir|remove-item|mv|move|move-item)\b|>|\bsed\s+-i|set-content|out-file",
+                r"\b(rm|del|erase|rd|rmdir|remove-item|mv|move|move-item|cp|copy|copy-item|xcopy|robocopy|tee)\b|"
+                r">|\bsed\s+-i|set-content|out-file",
                 command, re.I):
             return False   # copies out of, or makes folders in, Halo's folder
         key = hashlib.sha256(command.encode("utf-8", "replace")).hexdigest()
@@ -2951,6 +3113,27 @@ def needs_you(tool, inp):
                                   "schedule", "change", "run", "execute", "manage", "unshare", "certify",
                                   "revoke", "forward", "reply", "complete"})
     return False
+
+
+_LOOKS = {"ls", "cat", "head", "tail", "grep", "egrep", "rg", "wc", "sort", "uniq", "cut", "tr", "find", "stat", "du", "diff", "file", "echo", "printf",
+          "pwd", "cd", "date", "which", "basename", "dirname", "realpath", "tasklist", "get-content", "get-childitem", "select-string", "test-path"}
+
+
+def only_looks(tool, inp):
+    """In "Ask me" mode these still go ahead: commands that only look, and files in the vault or a temporary folder.
+    Without this, sending everything to the check (gate_flags) would put a card on every ls and every edit."""
+    if tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
+        return not needs_you(tool, inp)
+    if tool not in ("Bash", "PowerShell"):
+        return False
+    command = _no_search_words(str(inp.get("command", "")))
+    if re.search(r"[`<]|\$\(|\s-(exec|execdir|delete|ok|okdir|fprint\w*|fls|o|-output)\b", command) or needs_you(tool, inp):
+        return False
+    command = re.sub(r"\d?>\s*(&\d|/dev/null)", " ", command)
+    if ">" in command:
+        return False
+    parts = [p.split() for p in re.split(r"&&|\|\||[;\n|&]", command) if p.strip()]
+    return bool(parts) and all(p[0].lower() in _LOOKS or p[:2] in (["git", "status"], ["git", "log"], ["git", "diff"], ["git", "show"]) for p in parts)
 
 
 def _describe(tool, inp):
@@ -3049,6 +3232,8 @@ def request_approval(run_key, token, tool, inp, use_id):
         return {"ticket": None, "decision": "approve"}   # vault file work: no need to ask
     if agent_permissions() == "auto" and str(tool) != "AskUserQuestion" and not needs_you(str(tool), inp):
         return {"ticket": None, "decision": "approve"}   # Auto mode: only what really matters asks you
+    if agent_permissions() != "auto" and only_looks(str(tool), inp):
+        return {"ticket": None, "decision": "approve"}
     question = str(tool) == "AskUserQuestion"
     if kind == "job" and str(job.get("origin", "user")).startswith("schedule:"):
         # A scheduled run: it never stops to ask a question, and asks for approval only while you're here.
@@ -3450,7 +3635,7 @@ def run_job(job):
     if quick:   # one writer, no team, no shell, no web: the point is speed
         cmd += ["--disallowedTools", "Bash,PowerShell,Agent,Task,Skill,WebFetch,WebSearch",
                 "--max-turns", QUICK_MAX_TURNS]
-    cmd += run_flags(f"job:{job['id']}")
+    cmd += run_flags(f"job:{job['id']}") + gate_flags()
     if job.get("resume"):
         cmd += ["--resume", job["resume"]]
     env = claude_env()
@@ -3821,7 +4006,7 @@ def _run_agent_turn(chat, agent_name, message):
     exe = find_claude()
     cmd = ([exe, "-p", "--output-format", "stream-json", "--verbose",
             "--permission-mode", PERMISSION_MODES[agent_permissions()], "--allowedTools", ",".join(JOB_TOOLS)]
-           + run_flags(f"chat:{chat['id']}"))
+           + run_flags(f"chat:{chat['id']}") + gate_flags())
     # A specialist runs on the model its .claude/agents shim names (--model would override it);
     # Larry has no shim, so he gets the jobs model.
     if agent_name:
