@@ -38,7 +38,7 @@ VAULT = os.path.dirname(SRC)                              # main() may point the
 INSTALL = os.path.dirname(VAULT)
 APP = os.path.join(INSTALL, "app")
 WHERE = "install.json"   # in <vault>/.jarvis-app: the Jarvis folder this vault was set up with
-APP_FILES = ["server.py", "build.py", "semantic.py", "skills.py", "approval_mcp.py", "launch.py", "setup.py", "update.py", "VERSION.json",
+APP_FILES = ["server.py", "build.py", "semantic.py", "skills.py", "opener.py", "todayscreen.py", "decisions.py", "approval_mcp.py", "launch.py", "setup.py", "update.py", "VERSION.json",
              os.path.join("viewer", "index.html"),
              os.path.join("viewer", "jarvis.ico"), os.path.join("viewer", "halo.ico"), os.path.join("viewer", "halo.icns")]
 PLATFORM = "windows" if os.name == "nt" else "mac" if sys.platform == "darwin" else "linux"

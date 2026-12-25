@@ -556,6 +556,25 @@ def _load_skills():
 skills = _load_skills()
 
 
+# ---- the Today and Decisions screens, and Find a file -----------------------------------------
+def _load_beside(name):
+    """A module that came with a later version, fetched from the knowledge folder's copy when the older Halo
+    that did the update didn't know to copy it. None if it can't load: the page then stays on the galaxy."""
+    mine, spare = os.path.join(HERE, name + ".py"), os.path.join(VAULT, ".jarvis-app", name + ".py")
+    try:
+        if not os.path.exists(mine) and os.path.exists(spare):
+            shutil.copy2(spare, mine)
+        return __import__(name)
+    except Exception as e:
+        print(f"{name} didn't load:", e, flush=True)
+        return None
+
+
+opener = _load_beside("opener")
+todayscreen = _load_beside("todayscreen") if opener else None
+decisions = _load_beside("decisions") if todayscreen else None
+
+
 # ---- note index & scoring -------------------------------------------------------------
 class NoteIndex:
     def __init__(self, path):
@@ -5516,6 +5535,8 @@ def log_job(job):
     _append_jsonl(JOBS_LOG, {"id": job["id"], "task": job.get("task", "")[:500], "origin": job.get("origin", "user"),
                              "status": job.get("status"), "started": job.get("started"), "at": job.get("finished"),
                              "report": (job.get("report") or "")[:2000],
+                             # The whole report, for the Today screen: its questions come at the end.
+                             **({"full": job["report"][:12000]} if len(job.get("report") or "") > 2000 else {}),
                              "agents": [a["name"] for a in job["agents"].values() if a.get("calls")][:8],
                              "document": public_job(job).get("document")})
 
@@ -6529,6 +6550,12 @@ def brief_spoken(b):
     return " ".join(parts)
 
 
+if todayscreen:
+    todayscreen.start(sys.modules[__name__])
+if decisions:
+    decisions.start(sys.modules[__name__])
+
+
 class GalaxyHandler(http.server.SimpleHTTPRequestHandler):
     def list_directory(self, path):  # no directory listings
         self.send_error(404)
@@ -6592,6 +6619,12 @@ class GalaxyHandler(http.server.SimpleHTTPRequestHandler):
                 self._json(200, {"log": rows[-50:][::-1]})
             elif url.path == "/api/brief":
                 self._json(200, get_brief(q.get("open") == "1", q.get("preview") == "1"))
+            elif url.path == "/api/today-screen" and todayscreen:
+                self._json(200, todayscreen.report(q["job"]) if q.get("job") else todayscreen.screen())
+            elif url.path == "/api/find" and todayscreen:
+                self._json(200, todayscreen.find(q.get("q", "")))
+            elif url.path == "/api/decisions" and decisions:
+                self._json(200, decisions.listing())
             elif url.path == "/api/note":
                 self._json(200, read_note(q.get("path", "")))
             elif url.path == "/api/actions":
@@ -6689,7 +6722,7 @@ class GalaxyHandler(http.server.SimpleHTTPRequestHandler):
             return
         if path in ("/api/open", "/api/reveal", "/api/trash", "/api/action", "/api/fleeting", "/api/note-tidy", "/api/models", "/api/projects", "/api/agent-chat",
                     "/api/agent-chat/stop", "/api/jobs/stop", "/api/stop-answer", "/api/approval", "/api/approval/cancel", "/api/approval/decide", "/api/hires/approve", "/api/hires/decline", "/api/setup", "/api/logo",
-                    "/api/update", "/api/claude-auth/login", "/api/claude-auth/code", "/api/settings", "/api/tools", "/api/schedules", "/api/brief",
+                    "/api/update", "/api/claude-auth/login", "/api/claude-auth/code", "/api/settings", "/api/tools", "/api/schedules", "/api/brief", "/api/today-screen", "/api/decisions",
                     "/api/costs", "/api/mission"):
             if not self._trusted():
                 self._json(403, {"error": "Forbidden."})
@@ -6732,6 +6765,10 @@ class GalaxyHandler(http.server.SimpleHTTPRequestHandler):
                     self._json(200, edit_tools(body))
                 elif path == "/api/schedules":
                     self._json(200, edit_schedules(body))
+                elif path == "/api/today-screen" and todayscreen:
+                    self._json(200, todayscreen.edit(body))
+                elif path == "/api/decisions" and decisions:
+                    self._json(200, decisions.edit(body))
                 elif path == "/api/brief":
                     if body.get("op") == "seen":
                         self._json(200, claim_brief())

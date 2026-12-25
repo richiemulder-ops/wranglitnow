@@ -955,6 +955,168 @@
   @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   @keyframes pulse { 50% { box-shadow: 0 0 0 8px rgba(186,211,103,0.15); } }
 
+  /* ---- Today (25 Dec): the home screen. body.slim swaps the galaxy's furniture for it; Galaxy puts it all back. */
+  #today, #ttop, #tfacts, #truns, #tnav, #tline, #t-models { display: none; }
+  body.slim { --left-rail: 236px; --jarvis-rail: 356px; --head: 74px; }
+  body.today { --right-rail: 0px; }
+  body.slim:not(.waking) { --jarvis-size: 92px; --jarvis-top: 14px; }
+  body.slim #metrics, body.today #legend, body.slim:not(.models) #context, body.today #context { display: none; }
+  body.today #galaxy { opacity: 0.13; pointer-events: none; }
+  body.waking #today, body.waking #ttop, body.waking #tline, body.waking #tfacts, body.waking #truns { opacity: 0; }
+  #today, #ttop, #tline, #tfacts, #truns { transition: opacity 0.6s 0.3s; }
+  body.slim #jarvis text { display: none; }
+  body.today #jobs { --ctx-h: var(--truns-h, 300px); }
+  body.today #ask { width: calc(100vw - var(--left-rail) - var(--jarvis-rail) - 20px); }
+  body.slim #answer { background: rgba(16, 19, 44, 0.98); border-color: rgba(186,211,103,0.4); box-shadow: 0 -10px 50px rgba(0,0,0,0.6); }
+  body.slim #ask form { background: rgba(16, 19, 44, 0.96); }
+  /* The chat comes first: Today ends above it, however tall it gets (--ask-h, set by script). With an answer up,
+     Today keeps one row (Needs you and Latest reports) and the answer takes the rest. */
+  body.slim #ask { z-index: 3; }
+  body.slim #answer { flex: none; box-sizing: border-box; max-height: max(130px, min(52vh, calc(100vh - 340px - var(--form-h, 52px)))); }
+  body.slim #work { bottom: calc(var(--ask-h, 52px) + 38px); }
+  body.today:has(#answer.show) #today { grid-template-rows: minmax(0, 1fr); }
+  body.today:has(#answer.show) #t-needs { grid-row: 1; }
+  body.today:has(#answer.show) #t-recent, body.today:has(#answer.show) #t-chips { display: none; }
+  /* No answer up: the status line shares the row with the quick buttons instead of pushing Today about. */
+  body.slim #ask:not(:has(#answer.show)) #status { position: absolute; right: 0; bottom: calc(100% + 9px); }
+  body.today:has(#status.show) #t-chips { visibility: hidden; }
+  body.slim #rail { gap: 1px; }
+  body.slim .section { order: var(--ord, 50); background: none; border-color: transparent; backdrop-filter: none; border-radius: 9px; }
+  body.slim .section::before { display: none; }
+  body.slim .section > .head { padding: 8px 12px; }
+  body.slim .section.open { background: rgba(13, 16, 40, 0.8); border-color: var(--edge); }
+  body.slim .head .icon { width: 17px; height: 17px; filter: none; }
+  body.slim .head .label b { font-weight: 400; } body.slim .head .label span, body.slim .section:not(.open) .chev { display: none; }
+  body.slim .section .head-action { top: 5px; right: 30px; } body.slim .section:not(.open) .head-action { display: none; }
+  body.slim #tnav { display: block; order: 0; padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid var(--edge); }
+  #tnav button { display: flex; width: 100%; align-items: center; gap: 10px; font: inherit; font-size: 14px; color: var(--ink); text-align: left;
+    background: none; border: 0; border-radius: 9px; padding: 9px 12px; cursor: pointer; }
+  #tnav button:hover { background: rgba(42, 48, 88, 0.55); }
+  #tnav button.on { background: rgba(186,211,103,0.12); box-shadow: inset 3px 0 var(--brand); font-weight: 600; }
+  #tnav svg { width: 17px; height: 17px; flex: none; fill: none; stroke: var(--brand); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #tnav span { margin-left: auto; font-size: 12px; color: var(--dim); font-weight: 400; }
+  #tnav kbd, #quick kbd { font: 11px "Segoe UI", system-ui, sans-serif; color: var(--dim); border: 1px solid var(--edge); border-radius: 5px; padding: 1px 5px; }
+  body.slim #ttop { display: flex; gap: 2px; position: fixed; z-index: 4; top: 22px; left: calc(var(--left-rail) + 4px); }
+  #ttop button { font: inherit; font-size: 14px; color: var(--dim); background: none; border: 0; border-radius: 9px; padding: 8px 14px; cursor: pointer; }
+  #ttop button:hover { color: var(--ink); } #ttop button.on { color: var(--ink); background: rgba(186,211,103,0.12); }
+  body.slim #tfacts { display: block; position: fixed; z-index: 4; top: 34px; right: calc(var(--right-rail) + 128px); width: 220px; text-align: right; font: inherit;
+    font-size: 13px; line-height: 1.5; color: var(--dim); background: none; border: 0; padding: 0; cursor: pointer; }
+  #tfacts b { display: block; color: var(--ink); font-size: 14px; font-weight: 600; }
+  #tfacts span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  body.today #today { display: grid; position: fixed; z-index: 2; gap: 12px; top: var(--head); bottom: calc(var(--ask-h, 52px) + 38px);
+    left: calc(var(--left-rail) + 4px); right: calc(var(--jarvis-rail) + 10px);
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1.1fr) minmax(0, 1fr) auto; }
+  .tcard { display: flex; flex-direction: column; min-height: 0; border-radius: 12px; overflow: hidden;
+    background: rgba(16, 19, 44, 0.93); border: 1px solid var(--edge); }
+  .tcard > h2 { display: flex; align-items: baseline; gap: 9px; margin: 0; padding: 12px 16px 9px; font-size: 15px; font-weight: 600; }
+  .tcard > h2 small { font-size: 12.5px; font-weight: 400; color: var(--dim); }
+  .tcard > h2 .tlink { margin-left: auto; } .tcard > h2 .tlink:not([hidden]) + .tlink { margin-left: 6px; }
+  .tcard .tl { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(186,211,103,0.25) transparent; }
+  #t-needs { grid-row: 1 / 3; }
+  #t-chips { grid-column: 1 / -1; display: flex; gap: 7px; flex-wrap: wrap; }
+  #t-chips button { background: rgba(16, 19, 44, 0.93); border-radius: 999px; }
+  .tb { font: inherit; font-size: 13px; color: var(--ink); background: rgba(255,255,255,0.04); border: 1px solid var(--edge); border-radius: 7px;
+    padding: 5px 11px; cursor: pointer; }
+  .tb:hover { border-color: var(--brand); } .tb.go { background: var(--brand); border-color: var(--brand); color: #10170a; font-weight: 600; }
+  .tlink { font: inherit; font-size: 12.5px; color: var(--brand); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .tneed { padding: 12px 16px 13px; border-top: 1px solid var(--edge); }
+  .tneed h3 { margin: 0; font-size: 14.5px; font-weight: 600; line-height: 1.4; }
+  .tneed p { margin: 2px 0 9px; font-size: 13px; line-height: 1.5; color: var(--dim); }
+  .tneed .r { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+  .tneed .src { margin-left: auto; font-size: 12px; color: var(--dim); }
+  .tneed input[type=date] { font: inherit; font-size: 13px; color: var(--ink); color-scheme: dark; background: rgba(255,255,255,0.05);
+    border: 1px solid var(--edge); border-radius: 7px; padding: 4px 8px; }
+  .tneed.quiet { color: var(--dim); font-size: 13px; }
+  .tlate { color: #ff8c8c; }
+  .tfile { display: flex; align-items: center; border-top: 1px solid var(--edge); }
+  .tfile:hover { background: rgba(186,211,103,0.08); }
+  .tfile .o { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; padding: 8px 6px 8px 16px; font: inherit; color: inherit;
+    text-align: left; background: none; border: 0; cursor: pointer; }
+  .tx { flex: none; width: 44px; padding: 4px 0; border-radius: 5px; font-size: 10.5px; font-weight: 700; text-align: center; color: var(--brand);
+    background: rgba(186,211,103,0.1); }
+  .tfile .n, #quick .n { min-width: 0; flex: 1; }
+  .tfile .n b, .tfile .n small, #quick .n b, #quick .n small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tfile .n b, #quick .n b { font-size: 13.5px; font-weight: 600; } .tfile .n small, #quick .n small { font-size: 12px; color: var(--dim); }
+  .tfile { position: relative; } .tfile .o { padding-right: 16px; }
+  .tfile .tlink { position: absolute; right: 0; top: 0; bottom: 0; padding: 0 16px 0 14px; white-space: nowrap; opacity: 0; background: #1b1f3f; }
+  .tfile:hover .tlink, .tfile .tlink:focus-visible { opacity: 1; }
+  body.today #truns { display: flex; position: fixed; z-index: 2; right: 22px; bottom: 26px; width: 330px; max-height: 46vh; }
+  .trun { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 6px 16px; border-top: 1px solid var(--edge); font-size: 13px; }
+  .trun time { font-size: 12px; color: var(--dim); }
+  .trun .j { font: inherit; color: inherit; text-align: left; background: none; border: 0; padding: 0; cursor: pointer; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; }
+  .trun .j:hover { text-decoration: underline; } .trun .ok { color: #7fd8c0; } .trun .now { color: var(--orange); } .trun .wait { color: var(--dim); }
+  #today button:focus-visible, #truns button:focus-visible, #ttop button:focus-visible, #tnav button:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+  /* Quick open (Ctrl+K): name a file, client or meeting. */
+  #quick { position: fixed; inset: 0; z-index: 70; display: grid; place-items: start center; padding-top: 12vh; background: rgba(4, 5, 14, 0.66); }
+  #quick[hidden] { display: none; }
+  #quick .box { width: min(740px, calc(100vw - 32px)); max-height: 70vh; display: flex; flex-direction: column; overflow: hidden; border-radius: 14px;
+    background: #10142b; border: 1px solid rgba(186,211,103,0.45); box-shadow: 0 24px 80px rgba(0,0,0,0.6); }
+  #quick input { font: inherit; font-size: 19px; color: var(--ink); background: none; border: 0; outline: 0; padding: 17px 20px; }
+  #quick input::placeholder { color: var(--dim); }
+  #quick .hits { overflow-y: auto; min-height: 0; }
+  #quick .hit { display: flex; align-items: center; gap: 12px; padding: 8px 18px; border-top: 1px solid var(--edge); cursor: pointer; }
+  #quick .hit.on { background: rgba(186,211,103,0.14); } #quick .hit .tx { width: 62px; }
+  #quick .none { padding: 14px 20px; border-top: 1px solid var(--edge); color: var(--dim); font-size: 13.5px; }
+  #quick .keys { display: flex; flex-wrap: wrap; gap: 16px; padding: 9px 18px; border-top: 1px solid var(--edge); font-size: 12px; color: var(--dim); }
+  /* A microphone beside a box that isn't the chat (Quick open, Decisions). */
+  .tmic { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--edge); background: rgba(255,255,255,0.04); color: var(--brand); cursor: pointer; padding: 0; }
+  .tmic svg { width: 18px; height: 18px; display: block; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .tmic:hover { border-color: var(--brand); } .tmic.on { background: rgba(255,80,110,0.25); border-color: rgba(255,80,110,0.7); animation: micpulse 1.2s ease-in-out infinite; }
+  .tmic.held { animation: none; opacity: 0.5; } .tmic[hidden] { display: none; }
+  #quick .top { display: flex; align-items: center; gap: 10px; padding-right: 14px; } #quick .top input { flex: 1; min-width: 0; }
+  #tnav .row { position: relative; } #tnav .row .tmic { position: absolute; right: 8px; top: 4px; width: 29px; height: 29px; } #tnav .row .tmic svg { width: 14px; height: 14px; }
+  #tnav .row > button:first-child span { margin-right: 32px; }
+  #quick .hits, #decide .tl, #decide .q { scrollbar-width: thin; scrollbar-color: rgba(186,211,103,0.3) transparent; }
+  /* ---- Decisions: one question at a time, in the same place as Today. */
+  #decide { display: none; }
+  body.today.deciding #today { display: none; }
+  body.today.deciding #decide { display: grid; position: fixed; z-index: 2; gap: 12px; top: var(--head); bottom: calc(var(--ask-h, 52px) + 38px);
+    left: calc(var(--left-rail) + 4px); right: calc(var(--jarvis-rail) + 10px); grid-template-columns: minmax(0, 1fr) clamp(230px, 27%, 330px); grid-template-rows: minmax(0, 1fr); }
+  body.waking #decide { opacity: 0; }
+  #decide .q { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 30px; }
+  #decide .q h1 { margin: 2px 0 12px; font-size: 24px; line-height: 1.3; font-weight: 600; max-width: 32ch; text-wrap: balance; }
+  #decide .q p { margin: 0 0 9px; font-size: 15px; line-height: 1.55; max-width: 68ch; }
+  #decide .q .grp { font-size: 13px; color: var(--dim); }
+  #decide .q .rec { margin-top: 16px; padding: 12px 16px; border-radius: 10px; background: rgba(186,211,103,0.09); max-width: 72ch; }
+  #decide .q .rec b { display: block; font-size: 13px; color: var(--brand); margin-bottom: 2px; }
+  #decide .prog { height: 4px; background: rgba(255,255,255,0.08); } #decide .prog i { display: block; height: 100%; background: var(--brand); transition: width 0.25s; }
+  #decide .act { padding: 12px 30px 14px; border-top: 1px solid var(--edge); display: grid; gap: 10px; }
+  #decide .act .r { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  #decide .act .tb { padding: 8px 15px; font-size: 14px; } #decide .act kbd { font: 11px "Segoe UI", system-ui, sans-serif; opacity: 0.7; border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; margin-left: 5px; }
+  #decide .say { display: flex; gap: 9px; align-items: flex-end; }
+  #decide textarea { flex: 1; min-width: 0; font: inherit; font-size: 14px; line-height: 1.45; color: var(--ink); background: rgba(255,255,255,0.04); border: 1px solid var(--edge);
+    border-radius: 10px; padding: 9px 12px; resize: none; height: 40px; max-height: 120px; box-sizing: border-box; outline: 0; }
+  #decide textarea:focus { border-color: var(--brand); }
+  #decide .hand { margin-left: auto; font-size: 13px; color: var(--dim); display: flex; gap: 7px; align-items: center; cursor: pointer; } #decide .hand input { accent-color: var(--green, #c4d600); }
+  .tdec { padding: 8px 16px; border-top: 1px solid var(--edge); font-size: 13px; line-height: 1.45; } .tdec small { display: block; font-size: 12px; color: var(--dim); }
+  .tdec small b { color: var(--ink); font-weight: 600; } .tdec .tlink { font-size: 12px; }
+  .tset { display: flex; gap: 12px; align-items: center; padding: 13px 16px; border-top: 1px solid var(--edge); } .tset .n { flex: 1; min-width: 0; } .tset .n b { display: block; font-size: 14.5px; font-weight: 600; }
+  .tset .n small { font-size: 12.5px; color: var(--dim); }
+  @media (max-height: 820px) { #decide .q { padding: 13px 22px; } #decide .q h1 { font-size: 20px; margin-bottom: 8px; } #decide .q p { font-size: 14px; } #decide .act { padding: 9px 22px 10px; } }
+  @media (max-width: 1240px) { body.slim { --jarvis-rail: 296px; } body.today #truns, body.slim #jobs { width: 270px; } body.slim #tfacts { width: 170px; } }
+  @media (max-height: 820px) { .trun { padding: 4px 16px; } .tneed { padding: 9px 16px 10px; } .tneed p { margin-bottom: 7px; } }
+  body.slim #logo, body.slim #logo-img { height: 32px; } body.slim #logo-img { max-width: 196px; } body.slim #hud { top: 24px; left: 24px; } body.slim #hud p { font-size: 11px; letter-spacing: 0.04em; }
+  body.today .scene-tooltip { display: none !important; }
+  /* The figures, in one line beside the tabs; under them when there isn't the width. */
+  body.slim #tline { display: flex; align-items: center; gap: 4px; position: fixed; z-index: 4; top: 22px; height: 38px; right: calc(var(--right-rail) + 366px); }
+  #tline button { font: inherit; font-size: 13px; color: var(--dim); background: none; border: 0; border-radius: 8px; padding: 6px 9px; cursor: pointer; white-space: nowrap; }
+  #tline button:hover { background: rgba(186,211,103,0.1); color: var(--ink); } #tline b { margin-left: 5px; font-weight: 600; color: var(--ink); } #tline .tlate { margin-left: 6px; }
+  #tline button:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+  @media (max-width: 1699px) { body.slim { --head: 98px; } body.slim #ttop { top: 14px; } body.slim #tline { top: 54px; right: auto; left: calc(var(--left-rail) + 9px); height: 34px; } }
+  body.slim.panel-open:not(.today) #tline { display: none; }
+  /* Galaxy: its controls and the models in one strip, bottom right. */
+  body.slim:not(.today) #ask { width: min(760px, calc(100vw - var(--left-rail) - var(--right-rail) - var(--jarvis-rail) - 32px)); }
+  body.slim:not(.today) #jobs { --ctx-h: 92px; }
+  body.slim:not(.today) #legend { top: auto; bottom: 26px; right: calc(var(--right-rail) + 22px); flex-direction: row; flex-wrap: wrap; justify-content: flex-end; align-items: center;
+    gap: 6px 12px; max-width: calc(var(--jarvis-rail) - 30px); box-sizing: border-box; padding: 7px 14px; border-radius: 18px; background: rgba(16, 19, 44, 0.93); }
+  body.slim #legend .title { display: none; } body.slim #legend .zoom, body.slim #legend .view { margin: 0; padding: 0; }
+  body.slim #legend .zoom { gap: 3px; } body.slim #legend .view:not(.frame-opts) label { display: none; }
+  body.slim #legend .frame-opts:not([hidden]) { order: 5; flex-basis: 100%; justify-content: flex-end; }
+  .scene-tooltip:empty { display: none !important; }
+  body.slim #t-models { display: block; font: inherit; font-size: 12px; color: var(--ink); background: none; border: 0; padding: 3px 0 3px 12px; border-left: 1px solid var(--edge); cursor: pointer; }
+  body.slim #t-models:hover, body.models #t-models { color: var(--brand); }
+  body.slim.models:not(.today) #context { bottom: calc(var(--strip-h, 40px) + 36px); width: min(326px, calc(var(--jarvis-rail) - 30px)); z-index: 5; background: rgba(16, 19, 44, 0.98); max-height: 60vh; }
   @media (max-width: 1000px) {
     :root { --left-rail: 250px; --jarvis-size: 140px; --jarvis-rail: 0px; }
     #legend { display: none; }
@@ -1076,6 +1238,7 @@ const tc = THEME.colour;
 </script>
 </head>
 <body class="waking">
+<script>if (innerWidth >= 1000) { document.body.classList.add('slim'); try { if ((localStorage.getItem('halo-view') || 'today') === 'today') document.body.classList.add('today'); } catch (_) {} }</script>
 <div id="wake" aria-label="Wake Halo"><p>Click anywhere to wake Halo</p></div>
 <div id="galaxy"></div>
 
@@ -1154,6 +1317,22 @@ const tc = THEME.colour;
     <button class="show-list" type="button">Show list</button><button class="close" type="button" title="Close (Esc)" aria-label="Close">✕</button></header>
   <div class="crew-main"><canvas aria-label="Agents shown as bots in their project's zone"></canvas><aside aria-live="polite"></aside></div>
 </div>
+
+<div id="ttop" role="navigation" aria-label="Views"><button type="button" class="on">Today</button><button type="button" data-v="decisions">Decisions</button><button type="button" data-v="galaxy">Galaxy</button><button type="button" data-v="office">Office</button><button type="button" data-v="mission">Mission control</button></div>
+<div id="tline" role="group" aria-label="At a glance"></div>
+<button id="tfacts" type="button" title="Open your calendar"><b></b><span></span></button>
+<div id="today" role="main" aria-label="Today">
+  <section class="tcard" id="t-needs"><h2>Needs you <small></small><button type="button" class="tlink" id="t-go" hidden>Go through them</button><button type="button" class="tlink" id="t-brief">Daily brief</button></h2><div class="tl"></div></section>
+  <section class="tcard" id="t-reports"><h2>Latest reports</h2><div class="tl"></div></section>
+  <section class="tcard" id="t-recent"><h2>Recent documents</h2><div class="tl"></div></section>
+  <div id="t-chips"></div>
+</div>
+<div id="decide" role="main" aria-label="Decisions"><section class="tcard main"></section><section class="tcard side"></section></div>
+<section class="tcard" id="truns"><h2>Did it run?</h2><div class="tl"></div></section>
+<div id="quick" hidden><div class="box" role="dialog" aria-modal="true" aria-label="Quick open">
+  <div class="top"><input type="text" aria-label="Name a file, project or meeting" autocomplete="off" spellcheck="false"><button type="button" class="tmic" aria-label="Say it"></button></div>
+  <div class="hits"></div><div class="keys"><span><kbd>Ctrl K</kbd> Speak</span><span><kbd>Enter</kbd> Open</span><span><kbd>Shift Enter</kbd> Show in its folder</span><span><kbd>Esc</kbd> Close</span></div>
+</div></div>
 
 <div id="ask">
   <div id="answer" aria-live="polite"></div>
@@ -2515,7 +2694,8 @@ const tc = THEME.colour;
       render: async (bar, content, tools) => {
         linkButton(bar, 'Open on desktop ↗', () => openOnDesktop(path));
         linkButton(bar, '⬇ Download', () => downloadFile('vault', path), 'Save a copy to your Downloads folder');
-        if (node) linkButton(bar, '✦ Show in galaxy', () => { closeWork(); select(node); });
+        if (window.innerWidth >= 1000) linkButton(bar, 'Decide one by one', () => { closeWork(); startReview({ op: 'start', path }); }, 'Take the open questions in this document one at a time');
+        if (node) linkButton(bar, '✦ Show in galaxy', () => { setToday(false); closeWork(); select(node); });
         loadingInto(content, 'Opening…');
         let note;
         try { note = await api(`/api/note?path=${encodeURIComponent(path)}`); } catch (err) { return failInto(content, err); }
@@ -4036,7 +4216,7 @@ const tc = THEME.colour;
       };
       if (data.path) btn('← Back', () => load(b, data.path.split('/').slice(0, -1).join('/')));
       btn('📂 Open folder', () => showFolder(key, title, data.path, color), 'Show these files in the main window');
-      if (!data.path && inFolder.length) btn(`✦ Show ${inFolder.length} in galaxy`, () => focusNodes(inFolder));
+      if (!data.path && inFolder.length) btn(`✦ Show ${inFolder.length} in galaxy`, () => { setToday(false); focusNodes(inFolder); });
       if (key === 'inbox') {
         btn('+ Add files', () => picker.click(), 'Or drag files from your desktop onto this card');
         if (justAdded.length) btn(`File ${justAdded.length === 1 ? 'it' : 'them'}`, () => {
@@ -4852,7 +5032,7 @@ const tc = THEME.colour;
   //   none (small talk, or the notes don't cover it): leave the galaxy exactly as it is.
   const CLUSTER_THRESHOLD = 4;
   function proveAnswer(ids) {
-    if (ids.length === 0) return;
+    if (ids.length === 0 || isToday()) return;   // Today: the sources are under the answer
     if (ids.length >= CLUSTER_THRESHOLD) focusNodes(ids);
     else select(nodes[ids[0]]);
   }
@@ -5110,7 +5290,7 @@ const tc = THEME.colour;
     greetHeld = false;
     setTimeout(() => { if (!briefGreeting()) speak(GREETING.replace('H.A.L.O.', 'Halo'), 8); }, 800);
   }
-  if (!skipWake) showAnswer('', GREETING, []);
+  if (!skipWake && !document.body.classList.contains('today')) showAnswer('', GREETING, []);
 
   // Wake screen: any click or key wakes Halo (unlockSpeech above has already started the greeting).
   let waking = true;
@@ -5120,6 +5300,7 @@ const tc = THEME.colour;
     waking = false;
     document.body.classList.remove('waking');
     if (typeof maybeOnboard === 'function') maybeOnboard();
+    setTimeout(() => { try { settleGalaxy(); } catch (_) {} }, 1200);   // Today covers the galaxy: stop drawing it
     if (typeof placeJarvis === 'function') setTimeout(placeJarvis, 950);   // after the glide to its corner
   }
   document.getElementById('wake').addEventListener('click', wakeUp);
@@ -5883,7 +6064,7 @@ const tc = THEME.colour;
     let c = { claimed: false };
     try { c = await api('/api/brief', { op: 'seen' }); } catch (_) {}
     if (!c.claimed) { if (greetIfNotMine) speak(GREETING.replace('H.A.L.O.', 'Halo'), 8); return; }
-    const win = showBrief(info);
+    const win = isToday() ? null : showBrief(info);   // Today already shows it; Daily brief opens the card
     let d = info;
     for (let i = 0; i < 3 && String(d.outlook).startsWith('loading'); i++) {   // up to 6 s for Outlook
       await sleep(2000);
@@ -7633,7 +7814,7 @@ const tc = THEME.colour;
   function closeCrew() {
     if (!crewOpen) return;
     crewEl.hidden = true; crewOpen = false; clearInterval(crewTimer); cancelAnimationFrame(crewFrame);
-    Graph.resumeAnimation(); clearTimeout(officeFree); officeFree = setTimeout(freeOffice, OFFICE_KEEP_MS);
+    if (!isToday()) Graph.resumeAnimation(); clearTimeout(officeFree); officeFree = setTimeout(freeOffice, OFFICE_KEEP_MS);
   }
   crewEl.querySelector('.close').onclick = closeCrew;
   // The list down the side is off until you ask for it; anything waiting on you still shows there.
@@ -9895,12 +10076,15 @@ const tc = THEME.colour;
   setInterval(() => { if (tour && !card.hidden) drawShade(tour.steps[tour.i]); }, 500);
   addEventListener('resize', () => { if (tour) drawShade(tour.steps[tour.i]); });
 
+  let tourFromToday = false;
   function startTour(topic = 'all') {
     const steps = tourStepsFor(topic);
     if (!steps.length) { setStatus('thinking', 'nothing new to show since your last tour', 5000); return; }
     if (tour) endTour(true);
     const ch = TOUR_CHAPTERS.find(c => steps.every(s => s.ch === c.key));
     const label = topic === 'new' || /new/.test(String(topic)) ? "What's new" : steps === TOUR_STEPS ? '' : ch ? ch.title : 'Tutorial';
+    if (isToday()) { tourFromToday = true; setToday(false, false); }
+    setSlim(false);   // it points at the older menu, tiles and controls
     tour = { steps, i: 0, token: 0, label };
     tourOn = true;
     tourDemoCards(true); tourRefreshers.forEach(f => f()); refreshMetrics(); refreshMeeting();
@@ -9918,6 +10102,8 @@ const tc = THEME.colour;
     tourReset();
     document.getElementById('panel').classList.remove('open'); document.body.classList.remove('panel-open');
     tourDemoCards(false); tourRefreshers.forEach(f => f()); pollCrew(); refreshMetrics(); refreshMeeting();
+    if (!quiet && window.innerWidth >= 1000) setSlim(true);
+    if (tourFromToday && !quiet) { tourFromToday = false; setToday(true, false); }
     if (!quiet) { setStatus('thinking', 'tour finished: Settings > Tutorial replays it', 5000); announceAfterTour(); }
   }
   card.querySelector('.next').onclick = () => {
@@ -9968,6 +10154,512 @@ const tc = THEME.colour;
     if (steps) whenQuiet(() => offerTour('new', steps));
     else saveSetup({ tour_seen: info.version });                     // nothing on screen changed: just note it
   }
+  // ---- Today (25 Dec) ------------------------------------------------------------------------
+  // The home screen: what needs you, the newest reports, recent documents and whether today's jobs ran.
+  // It is a layer over the same page: body.today hides the galaxy's furniture and stops it drawing.
+  // Buttons that act on a report only put words in the chat box; nothing is sent until you send it.
+  const isToday = () => document.body.classList.contains('today'), isSlim = () => document.body.classList.contains('slim');
+  const tEl = id => document.getElementById(id), tList = id => tEl(id).querySelector('.tl');
+  let tData = null, tSig = '', tUndo = null, tMoving = null, tTimer = null, tOldServer = false;
+  const tTile = tile(tc('#bad367'), 'Today', () => setToday(true));
+  tTile.el.style.order = -2; tTile.set('Open', 'What needs you, reports, jobs');
+
+  function settleGalaxy() {   // covered, so it needn't draw; the office does its own pausing
+    if (waking || crewOpen) return;
+    if (isToday()) Graph.pauseAnimation(); else Graph.resumeAnimation();
+  }
+  // Which tab and menu line is lit: Galaxy, Today or Decisions.
+  function markTab() {
+    const at = !isToday() ? 'galaxy' : document.body.classList.contains('deciding') ? 'decisions' : 'today';
+    tEl('ttop').querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.v || 'today') === at));
+    document.querySelectorAll('#tnav [data-n]').forEach(b => b.classList.toggle('on', b.dataset.n === at));
+  }
+  // The slim menu and top bar go with any wide window. The tour points at the older furniture, so it takes them off.
+  function setSlim(on) { document.body.classList.toggle('slim', on); if (!on) document.body.classList.remove('models'); markTab(); placeJarvis(); }
+  function setToday(on, keep = true) {
+    if (on && (window.innerWidth < 1000 || tOldServer)) return;
+    if (!on && document.body.classList.contains('deciding')) showDecisions(false);
+    document.body.classList.toggle('today', on);
+    if (keep) try { localStorage.setItem('halo-view', on ? 'today' : 'galaxy'); } catch (_) {}
+    markTab(); placeJarvis(); settleGalaxy(); requestAnimationFrame(fitQ);   // the chat box has a new width
+    if (on) loadToday();
+  }
+  tEl('ttop').onclick = e => {
+    const v = (e.target.closest('button') || {}).dataset;
+    if (!v) return;
+    if (!v.v) { showDecisions(false); if (!isToday()) setToday(true); } else if (v.v === 'decisions') showDecisions(true); else if (v.v === 'galaxy') setToday(false); else if (v.v === 'office') openCrew(); else openMission();
+  };
+  tEl('tfacts').onclick = () => popCalendar('today');
+  tEl('t-brief').onclick = () => openBrief();
+  tEl('t-go').onclick = () => startReview({ op: 'today' });
+  {
+    const nav = document.createElement('div'); nav.id = 'tnav';
+    nav.innerHTML = '<button type="button" class="on" data-n="today"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></svg>Today<span></span></button>' +
+      '<button type="button" data-n="decisions"><svg viewBox="0 0 24 24"><path d="M4 12.5l4 4L15 8M12.5 16.5l1 1L21 9"/></svg>Decisions<span></span></button>' +
+      '<div class="row"><button type="button" data-n="find"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>Find a file<span><kbd>Ctrl K</kbd></span></button><button type="button" class="tmic" data-n="say" title="Say what you want to find" aria-label="Say what you want to find"></button></div>';
+    nav.onclick = e => {
+      const n = (e.target.closest('button') || { dataset: {} }).dataset.n;
+      if (n === 'find') openQuick(); else if (n === 'say') openQuick('', { listen: true });
+      else if (n === 'decisions') { closeWork(); showDecisions(true, null); } else if (n) { closeWork(); showDecisions(false); if (isToday()) loadToday(); else setToday(true); }
+    };
+    railEl.prepend(nav);
+    const order = ['Actions', 'Outlook', 'Meetings', 'Notes', 'Projects', 'Deliverables', 'Team Inbox', 'CRM', 'Agents', 'Jobs'];
+    railEl.querySelectorAll('.section').forEach(s => {
+      const i = order.indexOf(s.querySelector('.label b').textContent);
+      s.style.setProperty('--ord', i < 0 ? 50 : i + 1);
+    });
+  }
+
+  // Today ends where the chat begins, as the box grows with dictation and answers come and go.
+  const roomForChat = () => {
+    document.body.style.setProperty('--ask-h', askEl.offsetHeight + 'px');
+    document.body.style.setProperty('--form-h', qForm.offsetHeight + 'px');
+  };
+  { const ro = new ResizeObserver(roomForChat); ro.observe(askEl); ro.observe(qForm); roomForChat(); }
+
+  let tFilled = '';
+  function fillChat(text) {   // your own unsent words stay, above the new ones
+    const mine = qEl.value.trim() && qEl.value !== tFilled ? qEl.value.trim() + '\n' : '';
+    tFilled = mine + text + (/[:,]$|\b(for|from)$/.test(text) ? ' ' : '');
+    qEl.value = tFilled; qEl.focus(); qEl.setSelectionRange(tFilled.length, tFilled.length);
+    setStatus('thinking', /[:,]$|\b(for|from)$/.test(text) ? 'finish the sentence, then send' : 'check it, then send', 4000);
+  }
+  const CHIPS = [['Draft a reply', 'Draft a reply to the latest email from'], ['Process the Team Inbox', "Work through what's in the Team Inbox, then file it away."],
+    ['Add a reminder', 'Put a reminder in my calendar for'], ['Who needs chasing?', 'Who still owes us something, and who should I chase first?']];
+  tEl('t-chips').innerHTML = CHIPS.map(([l], i) => `<button type="button" class="tb" data-i="${i}">${l}</button>`).join('');
+  tEl('t-chips').onclick = e => { const b = e.target.closest('button'); if (b) fillChat(CHIPS[+b.dataset.i][1]); };
+
+  const tDay = v => {   // a date (2026-12-18) or a time in seconds, said short
+    const d = typeof v === 'number' ? new Date(v * 1000) : new Date(v + 'T00:00'), t = new Date(); t.setHours(0, 0, 0, 0);
+    const back = Math.round((t - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
+    return back === 0 ? 'Today' : back === 1 ? 'Yesterday' : d.toLocaleDateString('en-AU', { weekday: back < 7 && back > 0 ? 'short' : undefined, day: 'numeric', month: 'short' });
+  };
+  const tClock = s => new Date(s * 1000).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
+  const tPost = body => api('/api/today-screen', body);
+  const tFail = err => setStatus('error', err.message, 5000);
+  async function openFile(f, folder) {
+    try {
+      await tPost({ op: folder ? 'reveal' : 'open', path: f.path, key: folder ? '' : f.key || '' });
+      setStatus('thinking', folder ? 'opened its folder (it may be behind this window)' : `opened ${f.name || f.title} on your desktop`, 3500);
+    } catch (err) { tFail(err); }
+  }
+
+  async function loadToday() {
+    clearTimeout(tTimer);
+    if (isSlim() && !document.hidden) {
+      try {
+        const d = await api('/api/today-screen'), sig = JSON.stringify({ ...d, now: 0 }) + new Date().toDateString();
+        tData = d;
+        if (sig !== tSig && !tMoving) { tSig = sig; paintToday(); }
+      } catch (err) {
+        if (!tData) {   // a Halo that hasn't been restarted since the update: the galaxy, as before
+          if (/not found|unknown|404/i.test(err.message)) { tOldServer = true; return setToday(false, false); }
+          tList('t-needs').innerHTML = `<div class="tneed quiet">${escapeHtml(err.message)}</div>`;
+        }
+      }
+    }
+    clearTimeout(tTimer);
+    tTimer = setTimeout(loadToday, tData && tData.reading ? 4000 : 30000);
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && isSlim()) loadToday(); });
+
+  function paintToday() {
+    const d = tData, esc = escapeHtml, now = new Date();
+    if (!d) return;
+    tEl('tfacts').querySelector('b').textContent = now.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' });
+    const n = d.needs.length;
+    tEl('t-go').hidden = d.needs.filter(x => x.kind === 'report').length < 2;
+    document.querySelector('#tnav [data-n=today] span').textContent = n || '';
+    tTile.set(n ? `${n} <small>need you</small>` : 'All clear', 'Reports, documents and jobs');
+    tEl('t-needs').querySelector('small').textContent = d.reading ? 'reading the latest reports…' : '';
+    const need = (x, i) => {
+      const src = `<span class="src">${esc(x.from)}${x.kind === 'report' && x.at ? ', ' + tDay(x.at).replace(/^(Today|Yesterday)$/, s => s.toLowerCase()) : ''}</span>`;
+      const btn = (act, label, go) => `<button type="button" class="tb${go ? ' go' : ''}" data-act="${act}" data-i="${i}">${esc(label)}</button>`;
+      if (x.kind === 'approval') return `<div class="tneed"><h3>${esc(x.title)}</h3><p>${esc(x.why)}</p><div class="r">${btn('chat', 'Answer', 1)}${src}</div></div>`;
+      if (x.kind === 'action') return `<div class="tneed"><h3>${esc(x.title)}</h3><p>${x.late ? `<span class="tlate">${x.late} day${x.late === 1 ? '' : 's'} late</span>, due ${tDay(x.due)}` : 'Due today'}` +
+        `${x.org ? '. ' + esc(orgName(x.org)) : ''}</p><div class="r">` + (tMoving === x.id
+          ? `<input type="date" aria-label="New due date" value="${dayISO(new Date(Date.now() + 7 * 864e5))}">${btn('setdate', 'Set date', 1)}${btn('keep', 'Cancel')}`
+          : btn('start', 'Start it', 1) + btn('move', 'Move the date') + btn('doc', 'Open') + btn('done', 'Done')) + src + '</div></div>';
+      return `<div class="tneed"><h3>${esc(x.title)}</h3><p>${esc(x.why)}</p><div class="r">${btn('say', x.label, 1)}${btn('report', 'Read report')}${btn('clear', 'Done')}${src}</div></div>`;
+    };
+    const settled = d.settled || [];
+    tList('t-needs').innerHTML =
+      (tUndo ? `<div class="tneed quiet">Done: ${esc(tUndo.title)} <button type="button" class="tlink" data-act="undo">Undo</button></div>` : '') +
+      d.needs.map(need).join('') + (n || tUndo ? '' : `<div class="tneed"><h3>Nothing needs you</h3><p>Questions from the team's reports, due actions and approvals land here.</p></div>`) +
+      settled.map((x, i) => `<div class="tneed quiet">Looks settled, says ${esc(x.settled.by)}: ${esc(x.title)} <button type="button" class="tlink" data-act="unsettle" data-i="${i}">Put it back</button></div>`).join('');
+    const file = (f, i, list) => `<div class="tfile"><button type="button" class="o" data-i="${i}" title="${esc(f.path)}"><span class="tx">${esc(f.ext)}</span>` +
+      `<span class="n"><b>${esc(f.name || f.title)}</b><small>${esc(tDay(f.date))}${f.version ? ', v' + esc(f.version) : ''}${list === 'recent' ? ', ' + esc(f.folder) : ''}</small></span></button>` +
+      (/^(MD|HTML)$/.test(f.ext) ? `<button type="button" class="tlink" data-read="${i}">Read here</button>` : `<button type="button" class="tlink" data-folder="${i}">Folder</button>`) + '</div>';
+    ['reports', 'recent'].forEach(k => {
+      tList('t-' + k).innerHTML = d[k].map((f, i) => file(f, i, k)).join('') || '<div class="tneed quiet">Nothing yet.</div>';
+      tList('t-' + k).onclick = e => {
+        const b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.read) openDoc(d[k][+b.dataset.read].path, false);
+        else openFile(d[k][+(b.dataset.folder || b.dataset.i)], !!b.dataset.folder);
+      };
+    });
+    const shortJob = n => { const s = n.replace(/^(Daily|Weekly|Friday|Jarvis weekly) (?!brief)/, ''); return s[0].toUpperCase() + s.slice(1); };
+    const SAY = { done: ['Done', 'ok'], working: ['Working', 'now'], queued: ['Starting soon', 'now'], later: ['Later', 'wait'], missed: ['Missed', 'tlate'], failed: ['Failed', 'tlate'],
+      skipped: ['Skipped', 'tlate'], interrupted: ['Cut off', 'tlate'], stopped: ['Stopped', 'tlate'] };
+    tList('truns').innerHTML = d.runs.map((r, i) => {
+      const [say, cls] = SAY[r.status] || [r.status, 'wait'];
+      return `<div class="trun"><time>${r.status === 'missed' ? '' : tClock(r.at)}</time><button type="button" class="j" data-i="${i}" title="${esc(r.note ? r.name + ": " + r.note : r.name)}">${esc(shortJob(r.name))}</button>` +
+        `<span><span class="${cls}">${esc(say)}</span>${r.again ? ` <button type="button" class="tlink" data-run="${i}">Run now</button>` : ''}</span></div>`;
+    }).join('') || '<div class="tneed quiet">No jobs due today.</div>';
+    if (isToday()) document.body.style.setProperty('--truns-h', tEl('truns').offsetHeight + 'px');
+    paintLine();
+  }
+  tList('truns').onclick = async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (!b.dataset.run) return showJobNamed(tData.runs[+b.dataset.i].name);
+    const r = tData.runs[+b.dataset.run]; b.disabled = true;
+    try { jobsChanged(await api('/api/schedules', { op: 'run', id: r.id })); setStatus('thinking', `running ${r.name}`, 4000); } catch (err) { tFail(err); }
+    setTimeout(loadToday, 1500);
+  };
+  tList('t-needs').onclick = async e => {
+    const b = e.target.closest('button[data-act]'); if (!b) return;
+    const act = b.dataset.act, x = act === 'unsettle' ? tData.settled[+b.dataset.i] : tData.needs[+b.dataset.i];
+    const redo = () => { tSig = ''; return loadToday(); };
+    try {
+      if (act === 'say') fillChat(x.say);
+      else if (act === 'start') fillChat(`Get the team started on this action: ${x.title} (${x.from}).`);
+      else if (act === 'chat') showTeamChat(x.agent, x.chat);
+      else if (act === 'doc') openDoc(x.path, false);
+      else if (act === 'move' || act === 'keep') { tMoving = act === 'move' ? x.id : null; paintToday(); }
+      else if (act === 'setdate') {
+        const v = b.parentElement.querySelector('input').value; if (!v) return;
+        await tPost({ op: 'due', path: x.path, date: v }); tMoving = null; setStatus('thinking', `due date moved to ${prettyDate(v)}`, 3500); await redo();
+      }
+      else if (act === 'report') {
+        const { report } = await api('/api/today-screen?job=' + encodeURIComponent(x.job));
+        openView({ kicker: "The team's report", title: x.from, accent: tc('#bad367'),
+          render: (bar, content) => { content.innerHTML = `<div class="doc">${renderMarkdown(report)}</div>`; wireNoteLinks(content); } }, false);
+      }
+      else if (act === 'clear' || act === 'done') {
+        await tPost(act === 'clear' ? { op: 'clear', id: x.id } : { op: 'done', path: x.path, done: true });
+        tUndo = x; await redo();
+        setTimeout(() => { if (tUndo === x) { tUndo = null; tMoving || paintToday(); } }, 10000);
+        refreshMetrics();
+      }
+      else if (act === 'undo') {
+        const u = tUndo; tUndo = null;
+        await tPost(u.kind === 'action' ? { op: 'done', path: u.path, done: false } : { op: 'restore', id: u.id }); await redo(); refreshMetrics();
+      }
+      else if (act === 'unsettle') { await tPost({ op: 'restore', id: x.id }); await redo(); }
+    } catch (err) { tFail(err); }
+  };
+  // Next meeting: the same check the galaxy's tile makes, not another one.
+  const tMeet = () => { const v = tMeeting.el.querySelector('.v').textContent.trim(); tEl('tfacts').querySelector('span').textContent = /^…?$/.test(v) ? '' : /^\d/.test(v) ? 'Next: ' + v : v; };
+  new MutationObserver(tMeet).observe(tMeeting.el, { childList: true, subtree: true, characterData: true }); tMeet();
+  // The line of figures: Today's own count, and the others as the metrics tiles already have them.
+  const LINE = [['Needs you', () => { showDecisions(false); if (!isToday()) setToday(true); }], ['Open actions', () => showActions()], 
+    ['To file', () => showNotes()], ['Team', () => showTeamActivity()]];
+  function paintLine() {
+    const v = t => t.el.querySelector('.v').textContent.trim(), sub = t => t.el.querySelector('.s').textContent;
+    const late = /(\d+) overdue/.exec(sub(tActions)), busy = /^\d+/.exec(v(tCrew));
+    const say = [tData ? String(tData.needs.length || 'nothing') : '…', v(tActions), v(tFile), busy ? `${busy[0]} working` : 'idle'];
+    const html = LINE.map(([l], i) => `<button type="button" data-i="${i}">${l}<b>${escapeHtml(say[i])}</b>${i === 1 && late ? `<span class="tlate">${late[1]} overdue</span>` : ''}</button>`).join('');
+    if (tEl('tline').dataset.was !== html) { tEl('tline').dataset.was = html; tEl('tline').innerHTML = html; }
+  }
+  if (/Mac/i.test(navigator.platform || '')) document.querySelectorAll('#tnav kbd, #quick kbd').forEach(k => { if (k.textContent === 'Ctrl K') k.textContent = '⌘ K'; });
+  tEl('tline').onclick = e => { const b = e.target.closest('button'); if (b) LINE[+b.dataset.i][1](); };
+  new MutationObserver(paintLine).observe(metricsEl, { childList: true, subtree: true, characterData: true }); paintLine();
+  legendEl.insertAdjacentHTML('beforeend', '<button type="button" id="t-models" aria-expanded="false" title="Models, approvals and how full each agent\'s memory is">Models</button>');
+  tEl('t-models').onclick = () => {
+    document.body.style.setProperty('--strip-h', legendEl.offsetHeight + 'px');
+    tEl('t-models').setAttribute('aria-expanded', String(document.body.classList.toggle('models')));
+  };
+  document.addEventListener('pointerdown', e => { if (document.body.classList.contains('models') && !e.target.closest('#context, #legend')) tEl('t-models').click(); });
+  markTab();
+  if (isSlim()) { loadToday(); if (!waking) settleGalaxy(); }
+  // Too narrow for Today: the galaxy's own small-screen layout, until there's room again.
+  const wantsToday = () => { try { return (localStorage.getItem('halo-view') || 'today') === 'today'; } catch (_) { return true; } };
+  window.addEventListener('resize', () => {
+    fitQ();
+    if (!tour && isSlim() !== (window.innerWidth >= 1000)) setSlim(!isSlim());
+    const fits = window.innerWidth >= 1000 && wantsToday() && !tour;
+    if (fits !== isToday() && (fits || window.innerWidth < 1000)) setToday(fits, false);
+    else if (isToday()) document.body.style.setProperty('--truns-h', tEl('truns').offsetHeight + 'px');
+  });
+
+  // ---- dictation into any box (25 Dec) ---------------------------------------------------------
+  // For boxes that aren't the chat: the words land in the box as you speak, and at each
+  // pause `said(phrase)` is told. It can return true to take the phrase out again (a spoken command).
+  // `keep` listens on after a pause. Held while Halo speaks; the chat's own mic is paused first.
+  const MIC_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>';
+  function dictation(input, btn, { said, keep = false, heard = () => {}, off = () => {} }) {
+    btn.innerHTML = MIC_SVG;
+    if (!Recognition) { btn.hidden = true; return { get on() { return false; }, start() {}, stop() {} }; }
+    let r = null, want = false, held = false, kept = '', text = '', err = null, run = 0, turnNo = 0;   // run: one session; turnNo: from mic on to mic off
+    const join = (a, b) => [a, b].map(s => s.trim()).filter(Boolean).join(' ');
+    const put = v => { input.value = v; heard(); };
+    const look = () => { btn.classList.toggle('on', want); btn.classList.toggle('held', want && held); btn.setAttribute('aria-pressed', String(want)); btn.title = want ? 'Stop listening' : 'Say it'; };
+    const hold = { hold() { if (!want || held) return; held = true; look(); if (r) try { r.abort(); } catch (_) {} },
+      resume() { if (!held) return; held = false; look(); if (want) listen(); } };
+    function listen() {
+      const mine = ++run; let failed = false;
+      kept = input.value.trim(); text = ''; err = null;
+      r = new Recognition(); r.lang = navigator.language || 'en-GB'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+      r.onresult = e => { if (mine !== run || held || !want) return; text = [...e.results].map(x => x[0].transcript).join(''); put(join(kept, text)); };
+      r.onerror = e => { err = e.error; failed = FATAL_REC_ERRORS.has(err) || err === 'network'; };
+      r.onend = async () => {
+        if (mine !== run || held || !want) return;
+        if (failed) { stop(); return setStatus('error', REC_ERRORS[err] || `voice error: ${err}`, 5000); }
+        const phrase = text.trim();
+        if (!phrase) { if (keep) setTimeout(() => { if (mine === run && want && !held) listen(); }, 150); else { stop(); setStatus('error', REC_ERRORS['no-speech'], 3000); } return; }
+        const fixed = phrase;
+        const before = kept;
+        if (!keep) stop();
+        if (await said(fixed) === true && input.value.trim() === join(before, fixed)) put(before);
+        if (keep && mine === run && want && !held) listen();
+      };
+      try { r.start(); } catch (_) { stop(); }
+    }
+    function start() {
+      if (want) return;
+      unlockSpeech(); stopSpeaking();
+      if (wantOn) micEl.onclick();          // one microphone at a time
+      want = true; held = false; turnNo++; micHolds.add(hold); look(); listen();
+    }
+    function stop() { if (!want) return; want = held = false; run++; turnNo++; micHolds.delete(hold); look(); if (r) try { r.abort(); } catch (_) {} off(); }
+    btn.onclick = () => want ? stop() : start(); look();
+    return { get on() { return want; }, start, stop };
+  }
+
+  // ---- Decisions (25 Dec) ----------------------------------------------------------------------
+  // One question at a time: Y approves the suggestion, C saves a condition, F flags it, or say it.
+  // Answers are saved as you give them; at the end the record goes to the team through the chat box.
+  const dEl = tEl('decide'), dMain = dEl.querySelector('.main'), dSide = dEl.querySelector('.side');
+  const HOW = { approve: 'Approved', condition: 'Approved, with a condition', flag: 'Flagged', answer: 'Answered' };
+  let dSets = [], dSet = null, dAt = null, dTimer = null, dBusy = false, dVoice = null, dSig = '', dHands = false;
+  const deciding = () => isToday() && document.body.classList.contains('deciding');
+  const dItem = () => dSet && dSet.items.find(i => i.id === dAt);
+  function showDecisions(on, id) {
+    if (on && !isToday()) setToday(true);
+    if (on && !isToday()) return;         // too narrow for it
+    document.body.classList.toggle('deciding', on);
+    markTab();
+    if (!on) { quiet(); dSet = null; return; }
+    dSig = ''; if (id !== undefined) dSet = id ? { id } : null;
+    loadDecisions();
+  }
+  function quiet() { dHands = false; if (dVoice) dVoice.stop(); }
+  const dPost = body => api('/api/decisions', body);
+  async function loadDecisions() {
+    clearTimeout(dTimer);
+    try { dSets = (await api('/api/decisions')).sets; } catch (err) { if (deciding()) dMain.innerHTML = `<div class="tneed quiet">${/not found/i.test(err.message) ? "Restart Halo to switch on Decisions." : escapeHtml(err.message)}</div>`; return; }
+    countDecisions();
+    if (!deciding()) return;
+    if (dSet) dSet = dSets.find(s => s.id === dSet.id) || null;
+    if (dSet && (!dItem() || dItem().answer)) dAt = nextOpen();   // answered, the last one too: on to what's left
+    const sig = JSON.stringify([dSets, dSet && dSet.id, dAt]);
+    if (sig !== dSig) { dSig = sig; paintDecide(); }
+    if (dSets.some(s => s.status === 'reading')) dTimer = setTimeout(loadDecisions, 2000);
+  }
+  function countDecisions() {
+    const n = dSets.filter(s => s.status === 'open').reduce((t, s) => t + s.items.filter(i => !i.answer).length, 0);
+    document.querySelector('#tnav [data-n=decisions] span').textContent = n || '';
+  }
+  function nextOpen() {     // the next undecided one after this, going round
+    if (!dSet || !dSet.items) return null;
+    const at = dSet.items.findIndex(i => i.id === dAt), list = [...dSet.items.slice(at + 1), ...dSet.items.slice(0, at + 1)];
+    return (list.find(i => !i.answer) || {}).id || null;
+  }
+  function paintDecide() {
+    const esc = escapeHtml, s = dSet;
+    if (dVoice && (!s || !dItem())) quiet();
+    if (!s) return paintSets();
+    const left = s.items.filter(i => !i.answer).length, n = s.items.length, i = dItem();
+    dSide.innerHTML = `<h2>Decided so far</h2><div class="tl">` + ([...s.items].filter(x => x.answer).sort((a, b) => b.answer.at - a.answer.at).map(x =>
+      `<div class="tdec">${esc(x.title)}<small><b>${HOW[x.answer.how]}</b>${x.answer.note ? ': ' + esc(x.answer.note) : ''} <button type="button" class="tlink" data-d="undo" data-id="${x.id}">Undo</button></small></div>`).join('') || '') +
+      (s.before || []).map(x => `<div class="tdec">${esc(x.title)}<small>Already in the document: ${esc(x.decision)}</small></div>`).join('') + (n - left || (s.before || []).length ? '' : '<div class="tneed quiet">Nothing yet.</div>') + '</div>';
+    const head = `<h2>${esc(s.title || '')} <small>${s.status === 'reading' ? '' : left ? `${n - left} of ${n} decided` : ''}</small><button type="button" class="tlink" data-d="all">All reviews</button></h2>` +
+      `<div class="prog"><i style="width:${n ? (n - left) / n * 100 : 0}%"></i></div>`;
+    if (s.status === 'reading') { dMain.innerHTML = head + '<div class="q"><h1>Reading the document…</h1><p>Finding what still needs a decision. It takes about 20 seconds.</p></div>'; return; }
+    if (s.status === 'failed') { dMain.innerHTML = head + `<div class="q"><h1>${esc(s.error || 'That did not work.')}</h1><div class="r">${s.source ? '<button type="button" class="tb go" data-d="again">Try again</button> ' : ''}<button type="button" class="tb" data-d="remove">Remove</button></div></div>`; return; }
+    if (!i) {
+      const c = k => s.items.filter(x => x.answer && x.answer.how === k).length;
+      dMain.innerHTML = head + `<div class="q"><h1>${n ? 'All decided' : 'Nothing left to decide'}</h1><p>${[['approve', 'approved'], ['condition', 'with a condition'], ['answer', 'answered'], ['flag', 'flagged']].filter(([k]) => c(k)).map(([k, l]) => c(k) + ' ' + l).join(', ')}.` +
+        `${s.today ? ' Flagged ones stay on Today.' : ''}</p><div class="r" style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="tb go" data-d="hand">Hand to the team</button>${s.record ? '<button type="button" class="tb" data-d="record">Open the record</button>' : ''}</div></div>`;
+      return;
+    }
+    const pos = s.items.indexOf(i) + 1, ask = i.kind === 'answer', pick = i.kind === 'choose';
+    dMain.innerHTML = head + `<div class="q"><div class="grp">${pos} of ${n}${i.group ? ', ' + esc(i.group) : ''}</div><h1>${esc(i.title)}</h1>${i.detail.map(x => `<p>${esc(x)}</p>`).join('')}` +
+      `${i.recommend ? `<div class="rec"><b>Suggested</b>${esc(i.recommend)}</div>` : ''}</div>` +
+      `<div class="act"><div class="r">` + (pick ? i.options.map((o, k) => `<button type="button" class="tb${k ? '' : ' go'}" data-d="opt" data-k="${k}">${esc(o)}<kbd>${k + 1}</kbd></button>`).join('')
+        : ask ? '' : `<button type="button" class="tb go" data-d="approve">${i.recommend ? 'Go with that' : 'Go ahead'}<kbd>Y</kbd></button>`) +
+      `<button type="button" class="tb" data-d="flag">${s.today ? 'Leave for now' : 'Flag it'}<kbd>F</kbd></button><button type="button" class="tb" data-d="skip">Skip<kbd>S</kbd></button>` +
+      `<button type="button" class="tb" data-d="talk">Talk it through<kbd>T</kbd></button><label class="hand"><input type="checkbox" ${dHands ? 'checked' : ''}> Hands-free</label></div>` +
+      `<div class="say"><textarea rows="1" aria-label="Your answer" placeholder="${ask || pick ? 'Or say or type your answer' : 'Add a condition, said or typed'}"></textarea><button type="button" class="tmic" aria-label="Say it"></button><button type="button" class="tb" data-d="save">Save</button></div></div>`;
+    const box = dMain.querySelector('textarea');
+    const fit = () => { box.style.height = '40px'; box.style.height = Math.min(120, box.scrollHeight + 2) + 'px'; };
+    box.oninput = fit;
+    box.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); decide('save'); } else if (e.key === 'Escape') { e.stopPropagation(); box.blur(); } };
+    const wasOn = dVoice && dVoice.on;      // the mic you tapped stays on for the next question
+    if (dVoice) dVoice.stop();
+    dVoice = dictation(box, dMain.querySelector('.tmic'), { keep: true, heard: fit, said: spoken, off: () => {} });
+    dMain.querySelector('.hand input').onchange = e => { dHands = e.target.checked; if (dHands) readOut(); else dVoice.stop(); };
+    if (dHands) readOut(); else if (wasOn) dVoice.start();
+  }
+  function readOut() {      // Halo reads the question, then listens
+    const i = dItem(); if (!i) return;
+    dVoice.start();
+    speak(`${i.title}${/[?.!]$/.test(i.title) ? '' : '.'} ${i.recommend ? 'I suggest: ' + i.recommend : i.detail.join(' ')}` + (i.kind === 'choose' ? ' Your options are: ' + i.options.join(', or ') + '.' : ''), 8, { replace: true });
+  }
+  // What was said: a short command does it; anything longer stays in the box as the condition or answer.
+  function spoken(phrase) {
+    const t = phrase.toLowerCase().replace(/[^a-z0-9' ]/g, ' ').replace(/\s+/g, ' ').trim(), i = dItem(), has = dMain.querySelector('textarea').value.trim() !== phrase.trim();
+    const is = re => re.test(t);
+    if (!i) return true;
+    if (is(/^(undo|undo that|go back)$/)) { const last = [...dSet.items].filter(x => x.answer).sort((a, b) => b.answer.at - a.answer.at)[0]; if (last) decide('undo', last.id); return true; }
+    if (is(/^(stop|stop listening|that's enough)$/)) { quiet(); const c = dMain.querySelector('.hand input'); if (c) c.checked = false; return true; }
+    if (is(/^(repeat|repeat that|say that again|read (it|that) again|give me (that|the rule|it) again)$/)) { readOut(); return true; }
+    if (has && is(/^(save|save it|save that|that's it|done)$/)) { setTimeout(() => decide('save')); return true; }
+    if (!has) {
+      if (is(/^(skip|skip it|skip that|next|next one|move on)$/)) { decide('skip'); return true; }
+      if (is(/^(flag|flag it|flag that|park it|leave it|leave it for now|not now)$/)) { decide('flag'); return true; }
+      if (i.kind === 'choose') {
+        const w = { one: 0, 1: 0, first: 0, two: 1, 2: 1, second: 1, three: 2, 3: 2, third: 2, four: 3, 4: 3, fourth: 3 }, m = /^(?:option |number |the )?(one|two|three|four|first|second|third|fourth|[1-4])(?: one| option)?$/.exec(t);
+        const k = m ? w[m[1]] : i.options.findIndex(o => o.toLowerCase().replace(/[^a-z0-9 ]/g, '') === t.replace(/'/g, ''));
+        if (k >= 0 && i.options[k]) { decide('opt', k); return true; }
+      } else if (i.kind === 'approve' && is(/^((yes|yep|yeah|ok|okay|sure)( |$))*(i'm |i am |i )?(approve|approved|approve (it|that)|agree|agreed|agree with that|correct|that's correct|(ok|okay|happy) with that|go with that|go ahead|that's fine|sounds good|please)?$/)) { decide('approve'); return true; }
+    }
+    setStatus('listening', 'say “save” to keep it, or carry on', 6000);
+    return false;
+  }
+  async function decide(what, arg) {
+    const s = dSet, i = dItem(), box = dMain.querySelector('textarea');
+    if (what === 'all') { quiet(); dSet = null; dSig = ''; return loadDecisions(); }
+    if (what === 'record') return openFile({ path: s.record, title: 'the record' });
+    if (what === 'hand') return handOver();
+    if (what === 'talk') {
+      quiet(); return fillChat(`Help me decide this before I answer: ${i.title}${/[?.!]$/.test(i.title) ? '' : '.'} ${i.detail.join(' ')}${i.recommend ? ` The suggestion is: ${i.recommend}` : ''}${s.source ? ` It's from ${s.source}.` : ''} My question is:`);
+    }
+    if (what === 'skip') { const n = nextOpen(); if (n === dAt) setStatus('thinking', "that's the last one", 2500); dAt = n; dSig = ''; return loadDecisions(); }
+    if (dBusy) return;
+    dBusy = true;
+    try {
+      if (what === 'remove') { await dPost({ op: 'remove', set: s.id }); dSet = null; }
+      else if (what === 'again') { const r = await dPost({ op: 'start', path: s.source }); dSet = { id: r.id }; }
+      else if (what === 'undo') { await dPost({ op: 'undo', set: s.id, item: arg }); dAt = arg; }
+      else {
+        const note = what === 'opt' ? i.options[arg] : box ? box.value.trim() : '';
+        const how = what === 'opt' ? 'answer' : what === 'save' ? (i.kind === 'approve' ? 'condition' : 'answer') : what;
+        if (what === 'save' && !note) { box.focus(); return setStatus('error', 'say or type it first', 2500); }
+        await dPost({ op: 'answer', set: s.id, item: i.id, how, note: what === 'approve' ? '' : note });
+        setStatus('done', HOW[how].toLowerCase(), 1800);
+        dAt = nextOpen();
+      }
+      dSig = ''; await loadDecisions();
+      if (s && s.today) loadToday();
+    } catch (err) { tFail(err); } finally { dBusy = false; }
+  }
+  function handOver() {
+    const s = dSet;
+    if (!s.today) return fillChat(`Apply my decisions in "${s.record}" to "${s.source}". Save it as a new version, leave anything I flagged as it is, and tell me what changed.`);
+    const rows = s.items.filter(i => i.answer && i.answer.how !== 'flag').map((i, k) => `${k + 1}. ${i.title}: ${i.say.trim().replace(/:$/, i.answer.note ? ':' : '.')}${i.answer.note ? ` ${i.answer.how === 'condition' ? 'Condition: ' : ''}${i.answer.note}` : ''}`);
+    fillChat(rows.length ? `Here are my answers to the team's questions. Act on each one.\n${rows.join('\n')}` : 'Leave the team questions I flagged for now.');
+  }
+  function paintSets() {
+    const esc = escapeHtml, asks = tData ? tData.needs.filter(x => x.kind === 'report').length : 0;
+    const row = s => {
+      const left = s.items.filter(i => !i.answer).length;
+      const say = s.status === 'reading' ? 'Reading the document…' : s.status === 'failed' ? esc(s.error || '') : left ? `${left} of ${s.items.length} left` : `All ${s.items.length} decided`;
+      return `<div class="tset"><div class="n"><b>${esc(s.title)}</b><small>${say}${s.source ? ', ' + esc(s.source.split('/').pop()) : ''}</small></div><button type="button" class="tb${left ? ' go' : ''}" data-d="open" data-id="${s.id}">${left && left < s.items.length ? 'Carry on' : 'Open'}</button>` +
+        `<button type="button" class="tb" data-d="drop" data-id="${s.id}" title="Take it off this screen. The decision record stays in the vault">Remove</button></div>`;
+    };
+    dMain.innerHTML = `<h2>Decisions</h2><div class="tl"><div class="tset"><div class="n"><b>Review a document</b><small>Pick a list of rules, a proposal or an options paper, and take its open questions one at a time</small></div><button type="button" class="tb go" data-d="pick">Choose a document</button></div>` +
+      (asks ? `<div class="tset"><div class="n"><b>Questions from the team</b><small>${asks} waiting on Today</small></div><button type="button" class="tb go" data-d="today">Go through them</button></div>` : '') + dSets.map(row).join('') + '</div>';
+    dSide.innerHTML = '<h2>By voice or keys</h2><div class="tl"><div class="tdec">Hands-free<small>Halo reads each one out, then listens.</small></div><div class="tdec">“Yes” or “I agree”<small>Goes with the suggestion.</small></div>' +
+      '<div class="tdec">Say a condition, then “save”<small>Approves it with your condition.</small></div><div class="tdec">“Flag it”, “next”, “undo”, “say that again”, “stop”<small>Do what they say.</small></div><div class="tdec">Saved as you go<small>Each review keeps a decision record beside its document.</small></div></div>';
+  }
+  async function startReview(body) {
+    try { const r = await dPost(body); dAt = null; showDecisions(true, r.id); } catch (err) { tFail(err); }
+  }
+  const pickForReview = () => openQuick('', { pick: r => startReview({ op: 'start', path: r.path }), hint: 'Which document? Name it or say it' });
+  dEl.onclick = async e => {
+    const b = e.target.closest('button[data-d]'); if (!b) return;
+    const d = b.dataset.d;
+    if (d === 'pick') return pickForReview();
+    if (d === 'today') return startReview({ op: 'today' });
+    if (d === 'open') { dSet = { id: b.dataset.id }; dAt = null; dSig = ''; return loadDecisions(); }
+    if (d === 'drop') { try { await dPost({ op: 'remove', set: b.dataset.id }); } catch (err) { tFail(err); } dSig = ''; return loadDecisions(); }
+    decide(d, d === 'opt' ? +b.dataset.k : b.dataset.id);
+  };
+  window.addEventListener('keydown', e => {
+    if (!deciding() || !quickEl.hidden || e.ctrlKey || e.metaKey || e.altKey || e.repeat || !dItem() || workEl.classList.contains('open') || crewOpen || msOpen) return;
+    if (e.target.closest && e.target.closest('input:not([type=checkbox]), textarea, select, [contenteditable]')) return;
+    const i = dItem(), k = e.key.toLowerCase();
+    const what = { y: i.kind === 'approve' ? 'approve' : '', f: 'flag', s: 'skip', t: 'talk' }[k];
+    if (what) decide(what); else if (i.kind === 'choose' && i.options[+k - 1]) decide('opt', +k - 1);
+    else if (k === 'c') dMain.querySelector('textarea').focus(); else return;
+    e.preventDefault(); e.stopPropagation();
+  }, true);
+  if (isSlim()) loadDecisions();
+
+  // ---- Quick open (Ctrl+K) -------------------------------------------------------------------
+  const quickEl = tEl('quick'), quickQ = quickEl.querySelector('input'), quickHits = quickEl.querySelector('.hits');
+  let quickRows = [], quickAt = 0, quickN = 0, quickFor = '', quickWait = null, quickBack = null;
+  let quickPick = null;      // choosing a document for something else (a review), not opening it
+  const quickMic = dictation(quickQ, quickEl.querySelector('.tmic'), { said: () => { findQuick(); }, heard: () => quickQ.oninput(), off: () => { if (!quickEl.hidden) quickQ.focus(); } });
+  tEl('tnav').querySelector('[data-n=say]').innerHTML = MIC_SVG;
+  tEl('tnav').querySelector('[data-n=say]').hidden = !Recognition;
+  function openQuick(text = '', { pick = null, hint = '', listen = false } = {}) {
+    if (waking || tour) return;
+    quickPick = pick; quickQ.placeholder = hint || 'Name it, or tap the mic and describe it';
+    if (quickEl.hidden) quickBack = document.activeElement;
+    quickEl.hidden = false; quickQ.value = text; quickRows = []; quickHits.innerHTML = ''; quickQ.focus(); findQuick();
+    if (listen) quickMic.start();
+  }
+  function closeQuick() { quickEl.hidden = true; quickMic.stop(); if (quickBack && quickBack.focus) quickBack.focus(); }
+  async function findQuick() {
+    clearTimeout(quickWait);
+    const n = ++quickN, q = quickQ.value;
+    try {
+      const { rows } = await api('/api/find?q=' + encodeURIComponent(q));
+      if (n !== quickN) return;       // a later letter has already asked again
+      quickRows = quickPick ? rows.filter(r => r.kind !== 'client' && r.kind !== 'project') : rows; quickAt = 0; quickFor = q; paintQuick();
+    } catch (err) {
+      if (n === quickN) { quickRows = []; quickHits.innerHTML = `<div class="none">${/not found|404/i.test(err.message) ? 'Restart Halo to switch on Quick open.' : escapeHtml(err.message)}</div>`; }
+    }
+  }
+  const KIND = { client: 'CLIENT', project: 'PROJECT', meeting: 'MEETING', note: 'MENTIONS' };
+  function paintQuick() {
+    const esc = escapeHtml;
+    quickHits.innerHTML = quickRows.map((r, i) => `<div class="hit${i === quickAt ? ' on' : ''}" data-i="${i}"><span class="tx">${KIND[r.kind] || esc(r.ext)}</span><span class="n"><b>${esc(r.title)}</b><small>` +
+      esc([r.date && tDay(r.date), r.version && 'v' + r.version, r.older && 'older version', (r.kind === 'file' || r.kind === 'note') && r.where].filter(Boolean).join(', ') ||
+        (r.kind === 'client' ? 'Opens the client page' : 'Opens the project')) + '</small></span></div>').join('') ||
+      `<div class="none">${quickFor.trim() ? 'Nothing by that name. Press Enter to ask Halo to look inside documents.' : ''}</div>`;
+    const on = quickHits.querySelector('.on'); if (on) on.scrollIntoView({ block: 'nearest' });
+  }
+  async function goQuick(folder) {
+    quickMic.stop();
+    if (quickQ.value !== quickFor) await findQuick();     // Enter before the last letter's answer came back
+    const r = quickRows[quickAt], q = quickQ.value.trim();
+    if (!r && !q) return;
+    const pick = quickPick;
+    if (pick && !r) return;
+    closeQuick();
+    if (pick) return pick(r);
+    if (!r) return ask(/\b(open|find|bring|show|pull|get)\b/i.test(q) ? q : `Find the document about ${q} and open it on my desktop.`);
+    if (r.kind === 'project') { const p = projects.find(x => x.name === r.path); return p ? showProject(p) : showFolder('project:' + r.path, r.path); }
+    if ((r.kind === 'meeting' || r.kind === 'note') && !folder) return openDoc(r.path, false);
+    openFile(r, folder);
+  }
+  quickQ.oninput = () => { clearTimeout(quickWait); quickWait = setTimeout(findQuick, 70); };
+  quickEl.onmousedown = e => { if (e.target === quickEl) closeQuick(); };
+  quickHits.onclick = e => { const h = e.target.closest('.hit'); if (h) { quickAt = +h.dataset.i; goQuick(e.shiftKey); } };
+  window.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') { e.preventDefault(); e.stopPropagation(); if (quickEl.hidden) openQuick(); else if (quickMic.on) quickMic.stop(); else quickMic.start(); return; }
+    if (quickEl.hidden) return;
+    const n = quickRows.length;
+    if (e.key === 'Escape') closeQuick();
+    else if (e.key === 'Enter' && !e.isComposing) goQuick(e.shiftKey);
+    else if (n && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { quickAt = (quickAt + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; paintQuick(); }
+    else if (e.key !== 'Tab') return;
+    e.preventDefault(); e.stopPropagation();
+  }, true);
+
   window.JARVIS_TOUR = startTour;   // console: JARVIS_TOUR('menu')
 
   window.GALAXY = { Graph, nodes, select, clearSelection, focusNodes };  // handy for later features / console

@@ -1,7 +1,12 @@
 {
-  "version": "2026.12.25.1",
+  "version": "2026.12.25.2",
   "_how": "Every push: bump version, add a new entry at the top of history. 'notes' is for installs older than 2026.11.05.9, whose updater only reads this list; keep it as all history notes. 'tour' lists the tutorial step ids (TOUR_STEPS in viewer/index.html) this release added or changed, for the 'what's new' tour; run check_tour.py before pushing.",
   "notes": [
+    "Halo now opens on Today: what needs you (due actions, approvals, and questions picked out of your team's reports), your latest reports and documents, and whether today's jobs ran. The Galaxy, Office and Mission control are tabs along the top.",
+    "Find a file: press Ctrl+K (or Command+K on a Mac) and type part of a name, or click the microphone and describe it, such as 'the budget from last Friday'.",
+    "New Decisions screen: pick a document and answer its open questions one at a time by key, click or voice. Tick Hands-free and Halo reads each one out, then listens. Your answers are saved as a note beside the document; the document itself isn't changed.",
+    "A simpler look: a slim menu on the left and your key figures in one line at the top. In the Galaxy, the view controls and model menus are now at the bottom right.",
+    "The morning brief is still read out, but its card no longer covers the screen. Click Daily brief on Today to open it.",
     "Security fix, worth installing soon: every command and file change by your team now goes through Halo's own check first. Before this, some steps could go ahead without an approval card. Ordinary work still runs without asking.",
     "Fewer needless approval cards: writing a document that mentions a password, or searching for the word, no longer asks.",
     "On a Mac, Halo now recognises folders outside your knowledge folder, so changing or deleting files there asks you first.",
@@ -128,6 +133,17 @@
     "The welcome screen no longer fails after Jarvis reloads itself."
   ],
   "history": [
+    {
+      "version": "2026.12.25.2",
+      "notes": [
+        "Halo now opens on Today: what needs you (due actions, approvals, and questions picked out of your team's reports), your latest reports and documents, and whether today's jobs ran. The Galaxy, Office and Mission control are tabs along the top.",
+        "Find a file: press Ctrl+K (or Command+K on a Mac) and type part of a name, or click the microphone and describe it, such as 'the budget from last Friday'.",
+        "New Decisions screen: pick a document and answer its open questions one at a time by key, click or voice. Tick Hands-free and Halo reads each one out, then listens. Your answers are saved as a note beside the document; the document itself isn't changed.",
+        "A simpler look: a slim menu on the left and your key figures in one line at the top. In the Galaxy, the view controls and model menus are now at the bottom right.",
+        "The morning brief is still read out, but its card no longer covers the screen. Click Daily brief on Today to open it."
+      ],
+      "tour": []
+    },
     {
       "version": "2026.12.25.1",
       "notes": [
