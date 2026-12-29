@@ -4750,13 +4750,25 @@ def transcript(rel):
 
 
 # ---- metrics: token use, actions, things to file, vault activity ----------------------
-# Tokens come from two places: Claude Code's own session logs on this PC (interactive sessions,
-# Larry in the terminal, this build), and Halo's claude -p runs, which keep no session file so
-# are logged here. Daily totals are kept in data/, so they outlive Claude Code's ~30-day cleanup.
+# Tokens come from two places: Claude Code's own session logs on this PC (interactive sessions, Larry's
+# jobs and agent chats, this build), and Halo's quick answers, which keep no session file so are logged
+# here (source "jarvis"). Jobs and agent chats are in the log here too, but only for the Agent fleet: they
+# have session files, and one held open logs its running total after every message, so counting both
+# roughly doubled the figures (fixed 2026-12-30).
+# Daily totals are kept in data/, so they outlive Claude Code's ~30-day cleanup.
 CLAUDE_LOGS = os.path.join(os.path.expanduser("~"), ".claude", "projects")
 USAGE_LOG = os.path.join(HERE, "data", "usage-log.jsonl")
 USAGE_CACHE = os.path.join(HERE, "data", "usage-days.json")
 PERIODS = {7, 30, 90, 365}
+NO_SESSION_FILE = {"jarvis"}   # usage-log sources that aren't in Claude Code's session logs as well
+# US dollars per million tokens: input, output, cache read, cache write 5 min, cache write 1 hour. The first
+# prefix that matches wins; a newer model falls to its family's line, so a model bump never shows as free.
+API_PRICES = (("claude-opus-5-", (4, 20, 0.2, 5, 8)), ("claude-opus-", (5, 25, 0.5, 6.25, 10)),
+              ("claude-sonnet-5-", (2, 10, 0.1, 2.5, 4)), ("claude-sonnet-5", (2, 10, 0.2, 2.5, 4)),
+              ("claude-sonnet-", (3, 15, 0.3, 3.75, 6)), ("claude-haiku-5", (0.1, 0.5, 0.01, 0.125, 0.2)),
+              ("claude-haiku-", (1, 5, 0.1, 1.25, 2)), ("claude-fable-5-2", (8, 40, 0.2, 10, 16)),
+              ("claude-fable-", (10, 50, 0.25, 12.5, 20)))
+USAGE_PARSE_VERSION = 3   # bump when _parse_session_log collects something new
 _usage_lock = threading.Lock()
 
 
@@ -4774,7 +4786,8 @@ def _usage_numbers(data):
 def log_usage(source, data, agents=None):
     """agents: the team members the run's tokens belong to (shared equally), for the Agent fleet history."""
     try:
-        entry = {"day": datetime.date.today().isoformat(), "source": source, **_usage_numbers(data),
+        now = datetime.datetime.now()
+        entry = {"day": now.date().isoformat(), "h": now.hour, "source": source, **_usage_numbers(data),
                  **({"agents": [str(a) for a in agents][:12]} if agents else {}),
                  "m": {name: (u.get("inputTokens") or 0) + (u.get("outputTokens") or 0)
                        + (u.get("cacheCreationInputTokens") or 0)
@@ -4785,9 +4798,25 @@ def log_usage(source, data, agents=None):
         pass   # metrics are a nicety; never fail an answer over them
 
 
-def _parse_session_log(path):
-    days = {}
-    seen = set()
+def _api_price(model, u):
+    """What one reply would have cost at API prices, in US dollars (None if the model isn't known)."""
+    rate = next((p for prefix, p in API_PRICES if model.startswith(prefix)), None)
+    if not rate:
+        return None
+    split = u.get("cache_creation") or {}
+    hour, five = split.get("ephemeral_1h_input_tokens"), split.get("ephemeral_5m_input_tokens")
+    if hour is None and five is None:
+        hour = u.get("cache_creation_input_tokens")
+    n = [u.get("input_tokens") or 0, u.get("output_tokens") or 0, u.get("cache_read_input_tokens") or 0, five or 0, hour or 0]
+    usd = sum(x * r for x, r in zip(n, rate)) / 1e6
+    return usd * 5 if model.startswith("claude-haiku-5") and n[0] + sum(n[2:]) > 100000 else usd
+
+
+def _parse_session_log(path, owners):
+    """Daily totals for one session log. owners {reply: file} is shared by every log: a resumed job is a fork,
+    whose file starts with a copy of the one before, so a reply counts only in the first file that had it."""
+    me = hashlib.md5(path.encode("utf-8", "replace")).hexdigest()[:8]
+    days, replies = {}, {}
     with open(path, encoding="utf-8", errors="replace") as fh:
         for line in fh:
             if '"usage"' not in line:
@@ -4797,27 +4826,34 @@ def _parse_session_log(path):
             except ValueError:
                 continue
             m = e.get("message") or {}
-            u = m.get("usage")
-            if e.get("type") != "assistant" or not u:
+            if e.get("type") != "assistant" or not m.get("usage"):
                 continue
-            key = (m.get("id"), e.get("requestId"))   # streamed replies repeat the same usage
-            if key in seen:
-                continue
-            seen.add(key)
-            try:
-                day = datetime.datetime.fromisoformat(e["timestamp"].replace("Z", "+00:00")).astimezone().date().isoformat()
-            except (KeyError, ValueError, AttributeError):
-                continue
-            d = days.setdefault(day, {"in": 0, "out": 0, "cw": 0, "cr": 0, "m": {}})
-            d["in"] += u.get("input_tokens") or 0
-            d["out"] += u.get("output_tokens") or 0
-            d["cw"] += u.get("cache_creation_input_tokens") or 0
-            d["cr"] += u.get("cache_read_input_tokens") or 0
-            model = m.get("model") or "unknown"
-            if model != "<synthetic>":   # the per-model split of new tokens, for Mission Control
-                d["m"][model] = (d["m"].get(model, 0) + (u.get("input_tokens") or 0)
-                                 + (u.get("output_tokens") or 0) + (u.get("cache_creation_input_tokens") or 0))
+            # A streamed reply is written several times; the last one has its full output count.
+            replies[(m.get("id"), e.get("requestId"))] = (e.get("timestamp"), m.get("model") or "unknown", m["usage"])
+    for key, (stamp, model, u) in replies.items():
+        if owners.setdefault(hashlib.md5(repr(key).encode()).hexdigest()[:12], me) != me:
+            continue
+        try:
+            at = datetime.datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone()
+        except (ValueError, AttributeError):
+            continue
+        d = days.setdefault(at.date().isoformat(), {"in": 0, "out": 0, "cw": 0, "cr": 0, "m": {}, "h": {}, "usd": 0.0})
+        d["in"] += u.get("input_tokens") or 0
+        d["out"] += u.get("output_tokens") or 0
+        d["cw"] += u.get("cache_creation_input_tokens") or 0
+        d["cr"] += u.get("cache_read_input_tokens") or 0
+        if model != "<synthetic>":   # new tokens per model and per hour, for Mission control
+            fresh = (u.get("input_tokens") or 0) + (u.get("output_tokens") or 0) + (u.get("cache_creation_input_tokens") or 0)
+            d["m"][model] = d["m"].get(model, 0) + fresh
+            d["h"][str(at.hour)] = d["h"].get(str(at.hour), 0) + fresh
+            d["usd"] += _api_price(model, u) or 0
     return days
+
+
+def _session_of(path):
+    """The session a log file belongs to: a subagent's file sits in <session>/subagents/."""
+    parts = path.replace("\\", "/").split("/")
+    return parts[parts.index("subagents") - 1] if "subagents" in parts else os.path.splitext(parts[-1])[0]
 
 
 def _add_models(tgt, models):
@@ -4835,12 +4871,12 @@ def usage_by_day():
         except (OSError, ValueError):
             cache = {"files": {}}
         changed = False
-        for path in glob.glob(os.path.join(CLAUDE_LOGS, "**", "*.jsonl"), recursive=True):
-            st = os.stat(path)
+        logs = [(p, os.stat(p)) for p in glob.glob(os.path.join(CLAUDE_LOGS, "**", "*.jsonl"), recursive=True)]
+        for path, st in sorted(logs, key=lambda x: x[1].st_ctime):   # oldest first, so a copy never owns a reply
             sig = [int(st.st_mtime), st.st_size]
             old = cache["files"].get(path, {})
-            if old.get("sig") != sig or old.get("mv") != 2:   # mv 2: days carry the per-model split
-                cache["files"][path] = {"sig": sig, "mv": 2, "days": _parse_session_log(path)}
+            if old.get("sig") != sig or old.get("mv") != USAGE_PARSE_VERSION:
+                cache["files"][path] = {"sig": sig, "mv": USAGE_PARSE_VERSION, "days": _parse_session_log(path, cache.setdefault("owners", {}))}
                 changed = True
         # Files Claude Code has since cleaned up keep their last-known totals.
         if changed:
@@ -4849,12 +4885,16 @@ def usage_by_day():
                 json.dump(cache, f)
             os.replace(tmp, USAGE_CACHE)
     out = {}
-    for entry in cache["files"].values():
+    for path, entry in cache["files"].items():
         for day, c in entry["days"].items():
             tgt = out.setdefault(day, {}).setdefault("sessions", {"in": 0, "out": 0, "cw": 0, "cr": 0})
             for k in ("in", "out", "cw", "cr"):
                 tgt[k] += c.get(k, 0)
             _add_models(tgt, c.get("m"))
+            for h, n in (c.get("h") or {}).items():
+                tgt.setdefault("h", {})[h] = tgt.setdefault("h", {}).get(h, 0) + n
+            tgt["usd"] = tgt.get("usd", 0) + c.get("usd", 0)
+            tgt.setdefault("ids", set()).add(_session_of(path))
     try:
         with open(USAGE_LOG, encoding="utf-8") as f:
             for line in f:
@@ -4862,10 +4902,15 @@ def usage_by_day():
                     e = json.loads(line)
                 except ValueError:
                     continue
+                if e.get("source") not in NO_SESSION_FILE:
+                    continue
                 tgt = out.setdefault(e["day"], {}).setdefault("jarvis", {"in": 0, "out": 0, "cw": 0, "cr": 0})
                 for k in ("in", "out", "cw", "cr"):
                     tgt[k] += e.get(k, 0)
                 _add_models(tgt, e.get("m"))
+                if e.get("h") is not None:   # logged from 2026-12-30 on
+                    h = str(e["h"])
+                    tgt.setdefault("h", {})[h] = tgt.setdefault("h", {}).get(h, 0) + e.get("in", 0) + e.get("out", 0) + e.get("cw", 0)
     except OSError:
         pass
     return out
@@ -4925,6 +4970,33 @@ def metrics(period):
     return {"period": period, "tokens": tokens, "actions": actions,
             "to_file": {"total": unfiled + inbox, "fleeting": unfiled, "inbox": inbox},
             "activity": {"notes_changed": changed, "meetings": meetings}}
+
+
+def ai_activity():
+    """Mission control's usage charts: each of the last 13 weeks' days (new tokens, by model, sessions, and
+    what the session work would have cost at API prices), and new tokens by weekday and hour over 30 days."""
+    today = datetime.date.today()
+    first = today - datetime.timedelta(days=today.weekday() + 84)   # the Monday 12 weeks before this week's
+    month = (today - datetime.timedelta(days=29)).isoformat()
+    week = (today - datetime.timedelta(days=6)).isoformat()
+    by_day, days, hours, ids7 = usage_by_day(), [], [[0] * 24 for _ in range(7)], set()
+    for i in range((today - first).days + 1):
+        d = first + datetime.timedelta(days=i)
+        day, parts = d.isoformat(), by_day.get(d.isoformat(), {})
+        models = {}
+        for c in parts.values():
+            for name, n in (c.get("m") or {}).items():
+                models[name] = models.get(name, 0) + n
+            if day >= month:
+                for h, n in (c.get("h") or {}).items():
+                    hours[d.weekday()][int(h)] += n
+        s = parts.get("sessions", {})
+        ids = s.get("ids") or set()
+        if day >= week:
+            ids7 |= ids
+        days.append({"day": day, "tokens": sum(c["in"] + c["out"] + c["cw"] for c in parts.values()),
+                     "m": models, "sessions": len(ids), "usd": round(s.get("usd", 0), 2)})
+    return {"days": days, "hours": hours, "sessions_7d": len(ids7)}
 
 
 # ---- Mission control: agent history, AI cost, pipeline (2026-11-14) ------------------------
@@ -6639,6 +6711,8 @@ class GalaxyHandler(http.server.SimpleHTTPRequestHandler):
                 self._json(200, get_models())
             elif url.path == "/api/metrics":
                 self._json(200, metrics(q.get("period", "30")))
+            elif url.path == "/api/ai-activity":
+                self._json(200, ai_activity())
             elif url.path == "/api/project-chats":
                 self._json(200, list_chats(q.get("project", "")))
             elif url.path == "/api/project-chat":

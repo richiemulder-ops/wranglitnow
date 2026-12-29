@@ -1,7 +1,11 @@
 {
-  "version": "2026.12.25.2",
+  "version": "2026.12.30.1",
   "_how": "Every push: bump version, add a new entry at the top of history. 'notes' is for installs older than 2026.11.05.9, whose updater only reads this list; keep it as all history notes. 'tour' lists the tutorial step ids (TOUR_STEPS in viewer/index.html) this release added or changed, for the 'what's new' tour; run check_tour.py before pushing.",
   "notes": [
+    "Mission control has a new look: charts instead of lists. Your day runs along the top, then Claude usage by model, a box for each day of the last 13 weeks, what you pay for AI, your pipeline, money from Xero with your agents' hours, and the times of day you use AI most.",
+    "AI usage was counted about twice when your team did the work. It's now counted once, so your Tokens figure will drop. Nothing has been lost.",
+    "What you pay for AI now sits in one place: your Claude plan, API spend each day if you add an Anthropic Admin API key, and what your plan's work would have cost at API prices.",
+    "The client list has moved off Mission control. Your clients are still under CRM in the menu. Xero, monday and Outlook connect as before, with Set up.",
     "Halo now opens on Today: what needs you (due actions, approvals, and questions picked out of your team's reports), your latest reports and documents, and whether today's jobs ran. The Galaxy, Office and Mission control are tabs along the top.",
     "Find a file: press Ctrl+K (or Command+K on a Mac) and type part of a name, or click the microphone and describe it, such as 'the budget from last Friday'.",
     "New Decisions screen: pick a document and answer its open questions one at a time by key, click or voice. Tick Hands-free and Halo reads each one out, then listens. Your answers are saved as a note beside the document; the document itself isn't changed.",
@@ -133,6 +137,18 @@
     "The welcome screen no longer fails after Jarvis reloads itself."
   ],
   "history": [
+    {
+      "version": "2026.12.30.1",
+      "notes": [
+        "Mission control has a new look: charts instead of lists. Your day runs along the top, then Claude usage by model, a box for each day of the last 13 weeks, what you pay for AI, your pipeline, money from Xero with your agents' hours, and the times of day you use AI most.",
+        "AI usage was counted about twice when your team did the work. It's now counted once, so your Tokens figure will drop. Nothing has been lost.",
+        "What you pay for AI now sits in one place: your Claude plan, API spend each day if you add an Anthropic Admin API key, and what your plan's work would have cost at API prices.",
+        "The client list has moved off Mission control. Your clients are still under CRM in the menu. Xero, monday and Outlook connect as before, with Set up."
+      ],
+      "tour": [
+        "t.mission"
+      ]
+    },
     {
       "version": "2026.12.25.2",
       "notes": [

@@ -617,25 +617,53 @@
   #mission header { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
   #mission header .kick { font-size: 10.5px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--dim); }
   #mission header h2 { margin: 2px 0 0; font-size: 20px; font-weight: 600; }
-  #mission .tools { margin-left: auto; }
   #mission header button, #mission .setup .acts button, #mission .setup .add, #mission .mc .tbtn { font: inherit; font-size: 12.5px; color: var(--ink); background: rgba(255,255,255,0.05);
     border: 1px solid var(--edge); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
   #mission header .close { font-size: 16px; width: 34px; height: 34px; padding: 0; border-radius: 50%; }
   #mission header button:hover { background: rgba(186,211,103,0.15); }
-  #mission .grid { flex: 1; min-height: 0; display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-template-rows: repeat(4, minmax(190px, 1fr)); overflow-y: auto; scrollbar-width: thin; }
-  .mc .spark { display: block; width: 100%; height: 34px; }
-  .mc .mrow { display: grid; grid-template-columns: 92px minmax(0, 1fr) 92px; gap: 10px; align-items: center; font-size: 12px; padding: 3px 0; }
-  .mc .mrow .r { text-align: right; color: var(--dim); font-size: 11px; }
-  .mc .seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; background: rgba(255,255,255,0.06); }
-  .mc .seg button { font: inherit; font-size: 10.5px; color: var(--dim); background: none; border: 0; border-radius: 999px; padding: 2px 9px; cursor: pointer; }
-  .mc .seg button.on { background: rgba(186,211,103,0.2); color: var(--ink); }
-  .mc table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
-  .mc th { text-align: right; font-weight: 600; font-size: 9.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); padding: 2px 4px; }
-  .mc th:first-child, .mc td:first-child { text-align: left; }
-  .mc td { text-align: right; padding: 3px 4px; border-top: 1px solid rgba(255,255,255,0.05); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .mc .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; flex: 1; min-height: 0; }
-  .mc .cols > div { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+  #mission .board { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.25) transparent; }
+  #mission .strip { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  #mission .grid { flex: 1; min-height: 0; display: grid; gap: 12px; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(304px, 1fr)); }
+  #mission .health { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--dim); }
+  #mission .health .key { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; }
+  .mc { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; overflow: hidden; padding: 13px 16px;
+    border-radius: 14px; background: var(--mc-bg); border: 1px solid rgba(255,255,255,0.11); font-size: 13.5px; }
+  /* Chart colours: written rgb(r g b), without commas, so the theme's recolouring leaves them alone. */
+  #mission { --mc-bg: #0a0a0c; --blue: rgb(51 140 237); --opus: rgb(231 102 36); --aqua: rgb(0 168 136); --gold: rgb(210 142 5); --pink: rgb(226 77 139); --violet: rgb(152 135 239); --won: rgb(61 220 151); --late: rgb(251 179 21); }
+  .mc h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0; font-size: 14px; font-weight: 600; }
+  .mc h3 .note { font-weight: 400; font-size: 12.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mc h3 a, .mc .link { font: inherit; font-size: 12.5px; font-weight: 400; color: var(--brand); background: none; border: 0; padding: 0; cursor: pointer; }
+  #mission .strip .mc { border-left: 4px solid var(--c); max-height: 134px; }
+  .mc .rows { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.25) transparent; }
+  .mc .li { display: flex; align-items: center; gap: 10px; width: 100%; font: inherit; color: var(--ink); text-align: left; background: none;
+    border: 0; border-bottom: 1px solid rgba(255,255,255,0.07); padding: 5px 0; }
+  .mc .li:last-child { border-bottom: 0; } .mc button.li { cursor: pointer; } .mc button.li:hover { background: rgba(255,255,255,0.06); }
+  .mc .li .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mc .li .r { flex: none; color: var(--dim); font-size: 12.5px; } .mc .li .late { color: var(--late); } .mc .li .go { color: var(--brand); font-weight: 600; }
+  .mc .nums { display: flex; flex-wrap: wrap; gap: 4px 26px; font-variant-numeric: tabular-nums; }
+  .mc .nums b { display: block; font-size: 26px; font-weight: 600; line-height: 1.15; }
+  .mc .nums span, .mc .sub, .mc .empty, .mc .wait { font-size: 12.5px; color: var(--dim); }
+  .mc .key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .mc .legend { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 12.5px; color: var(--dim); }
+  .mc .cols { flex: 1; min-height: 50px; display: flex; align-items: flex-end; gap: 3px; }
+  .mc .cols > div { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; }
+  .mc .cols > div:hover { background: rgba(255,255,255,0.07); } .mc .cols i { flex: none; } .mc .cols i:first-child { border-radius: 4px 4px 0 0; }
+  .mc .axis { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--dim); }
+  .mc .bars { display: grid; grid-template-columns: var(--l, 86px) minmax(0, 1fr) auto; gap: 7px 10px; align-items: center; font-variant-numeric: tabular-nums; font-size: 13px; }
+  .mc .bars > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mc .bars > span:nth-child(3n) { text-align: right; }
+  .mc .bars u { display: block; height: var(--h, 14px); } .mc .bars u i { display: block; height: 100%; min-width: 3px; border-radius: 0 4px 4px 0; }
+  .mc .cal, .mc .hours { flex: 1; min-height: 0; display: grid; gap: 3px; font-size: 11.5px; color: var(--dim); }
+  .mc .cal { grid-template-rows: auto repeat(7, minmax(9px, 1fr)); grid-auto-flow: column; grid-template-columns: 34px; grid-auto-columns: minmax(0, 1fr); }
+  .mc .hours { grid-template-columns: 34px repeat(var(--n), minmax(0, 1fr)); grid-template-rows: repeat(7, minmax(9px, 1fr)) auto; }
+  .mc .cal b, .mc .hours b { font-weight: 400; align-self: center; white-space: nowrap; } .mc .cal i, .mc .hours i { border-radius: 3px; }
+  .mc .cal i[data-tip]:hover, .mc .hours i:hover { outline: 2px solid #fff; }
+  .mc .split { flex: none; display: flex; gap: 2px; height: 18px; } .mc .split i { border-radius: 3px; min-width: 4px; }
+  .mc .two { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+  .mc .two > div { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+  #ms-tip { position: fixed; z-index: 60; pointer-events: none; padding: 4px 9px; border-radius: 6px; font-size: 12.5px; background: #f3f1ec; color: #1b1b1b; }
+  @media (max-width: 1100px) { #mission .strip { grid-template-columns: minmax(0, 1fr); }
+    #mission .grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: 360px; } #mission .health { display: none; } #mission .tools { margin-left: auto; } }
   #mission .setup { position: absolute; right: 22px; top: 70px; z-index: 2; width: 420px; max-width: calc(100% - 44px);
     padding: 16px 18px; border-radius: 14px; background: #12152e; border: 1px solid var(--edge); box-shadow: 0 20px 60px rgba(0,0,0,0.6);
     display: flex; flex-direction: column; gap: 10px; font-size: 12.5px; }
@@ -650,38 +678,6 @@
   #mission .setup .msg { font-size: 12px; color: #ffcf8a; min-height: 1em; }
   #mission .setup .acts { display: flex; gap: 8px; justify-content: flex-end; }
   #mission .setup .link { font: inherit; font-size: inherit; color: var(--brand); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
-  .mc { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; overflow: hidden;
-    padding: 14px 16px; border-radius: 14px; background: rgba(13, 16, 40, 0.86); border: 1px solid var(--edge); }
-  .mc.wide { grid-column: span 2; } .mc.tall { grid-row: span 2; }
-  .mc.alert { border-color: rgba(255, 159, 67, 0.6); } .mc.good { border-color: rgba(61, 220, 151, 0.4); }
-  .mc .th { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-  .mc .k { font-size: 9.5px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); }
-  .mc .th .note { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .mc .big { font-size: 28px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
-  .mc .big small { font-size: 13px; font-weight: 500; color: var(--dim); }
-  .mc .nums { display: flex; gap: 22px; flex-wrap: wrap; }
-  .mc .nums .l { font-size: 11px; color: var(--dim); }
-  .mc .body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(186,211,103,0.25) transparent; }
-  .mc .li { display: flex; align-items: center; gap: 8px; width: 100%; font: inherit; font-size: 12px; color: var(--ink);
-    text-align: left; background: none; border: 0; border-bottom: 1px solid rgba(255,255,255,0.05); padding: 5px 0; }
-  .mc button.li { cursor: pointer; } .mc button.li:hover { color: #fff; background: rgba(186,211,103,0.06); }
-  .mc .li:last-child { border-bottom: 0; }
-  .mc .li .t { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mc .li .t span { display: block; font-size: 10.5px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
-  .mc .li .r { margin-left: auto; color: var(--dim); font-size: 11px; white-space: nowrap; }
-  .mc .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--c, var(--brand)); }
-  .mc .bar { flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.1); overflow: hidden; min-width: 40px; }
-  .mc .bar i { display: block; height: 100%; border-radius: 3px; background: var(--c, var(--brand)); }
-  .mc .chip { font-size: 10.5px; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,0.07); color: #cfd5e3; white-space: nowrap; }
-  .mc .chips { display: flex; gap: 5px; flex-wrap: wrap; }
-  .mc .grade { width: 18px; height: 18px; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center;
-    font-size: 10px; font-weight: 800; flex: none; background: var(--brand); color: #161933; }
-  .mc .grade.b { background: rgba(111,179,255,0.25); color: #a9d0ff; }
-  .mc .empty { color: var(--dim); font-size: 12.5px; line-height: 1.5; }
-  .mc .wait { color: var(--dim); font-size: 12px; }
-  .mc .link { font: inherit; font-size: 11px; color: var(--brand); background: none; border: 0; padding: 0; cursor: pointer; }
-  @media (max-width: 1100px) { #mission .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none;
-    overflow-y: auto; grid-auto-rows: 240px; } }
   .metric.mission-tile .v { color: var(--brand); }
   #crew { position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; padding: 18px 22px 22px;
     box-sizing: border-box; background: rgba(8, 10, 26, 0.86); backdrop-filter: blur(6px); }
@@ -1294,9 +1290,10 @@ const tc = THEME.colour;
 <div id="qmodal" hidden role="dialog" aria-modal="true" aria-label="A question from the team"><div class="qbox"></div></div>
 <div id="mission" hidden role="dialog" aria-modal="true" aria-label="Mission control">
   <header><div><div class="kick">Mission control</div><h2 class="when"></h2></div>
+    <div class="health" role="status"></div>
     <div class="tools"><button class="refresh" type="button" title="Re-read everything, including Xero and monday">Refresh</button></div>
     <button class="close" type="button" title="Close (Esc)" aria-label="Close">✕</button></header>
-  <div class="grid"></div>
+  <div class="board"></div>
   <form class="setup" hidden aria-label="AI cost setup">
     <h3>AI cost setup</h3>
     <div class="help">Plans: your Claude subscriptions and any other fixed monthly AI costs, in your currency.</div>
@@ -1305,7 +1302,7 @@ const tc = THEME.colour;
       <label style="margin-left:12px">Currency <input class="cur" maxlength="3" style="width:60px" aria-label="Currency"></label></div>
     <label for="ms-admin">Anthropic Admin API key</label>
     <input id="ms-admin" class="admin" type="password" autocomplete="off" placeholder="sk-ant-admin… (leave empty to keep the saved one)">
-    <div class="help">For API cost and tokens by API key (the Carbonhalo app's key shows on its own). An organisation admin
+    <div class="help">For what your API keys spend each day. An organisation admin
       makes it in the Claude Console: Settings, Admin keys. It is read only here and stays in Halo's config.json on this PC.</div>
     <label style="text-transform:none;letter-spacing:0"><input type="checkbox" class="forget"> Remove the saved Admin key</label>
     <div class="msg" role="status"></div>
@@ -7335,93 +7332,92 @@ const tc = THEME.colour;
   pollCrew();
   setInterval(() => { if (!crewOpen) pollCrew(); }, 5000);
 
-  // ---- Mission control (2026-11-14) ------------------------------------------------------------
-  // The first tile on the bar opens one board of tiles: AI use by model, my clients, what needs me,
-  // priorities from Actions, Xero, the team, client progress, today's meetings and Halo's own health.
-  // Everything comes from endpoints the page already uses, plus /api/xero (read only, kept 3 hours).
-  const msEl = document.getElementById('mission'), msGrid = msEl.querySelector('.grid');
+  // ---- Mission control (2026-11-14; layout E, 2026-12-30) --------------------------------------
+  // One board: the day across the top (needs you, meetings, priorities), then Claude usage, a box a day,
+  // what we pay for AI, pipeline, Xero with the agents, and the hours AI is busiest. Everything is read
+  // only and comes from endpoints the page already uses, plus /api/ai-activity.
+  const msEl = document.getElementById('mission'), msBoard = msEl.querySelector('.board');
   const tMission = tile(tc('#bad367'), 'Mission control', () => openMission());
   tMission.el.classList.add('mission-tile');
   metricsEl.prepend(tMission.el);
-  tMission.set('Open', 'Clients · Xero · team · usage', 'Open the Mission control board');
+  tMission.set('Open', 'Your day · money · pipeline · AI use', 'Open the Mission control board');
   let msOpen = false, msXero = null, msXeroErr = '', msXeroBusy = false, msToday = null, msTodayErr = '';
-  let msPipe = null, msPipeErr = '', msPipeBusy = false, msFleetPeriod = 7;
-  try { msFleetPeriod = +localStorage.getItem('halo-fleet-period') === 30 ? 30 : 7; } catch (_) {}
-  // AI usage and AI cost have their own 7 / 30 days switches, like Agent fleet.
-  let msUsagePeriod = 30, msCostPeriod = 30;
-  try { msUsagePeriod = +localStorage.getItem('halo-usage-period') === 7 ? 7 : 30; } catch (_) {}
-  try { msCostPeriod = +localStorage.getItem('halo-cost-period') === 7 ? 7 : 30; } catch (_) {}
-  // A small bar chart: one bar per value, scaled to the largest.
-  function sparkBars(vals, colour, label) {
-    const max = Math.max(1, ...vals), n = Math.max(1, vals.length), w = 100 / n;
-    return `<svg class="spark" viewBox="0 0 100 34" preserveAspectRatio="none" role="img" aria-label="${esc(label)}">` +
-      vals.map((v, i) => { const h = v ? Math.max(1.5, v / max * 32) : 0;
-        return `<rect x="${(i * w + w * 0.12).toFixed(2)}" y="${(34 - h).toFixed(2)}" width="${(w * 0.76).toFixed(2)}" height="${h.toFixed(2)}" rx="0.6" fill="${colour}"><title>${esc(String(v))}</title></rect>`; }).join('') + '</svg>';
-  }
-  // AI cost: API spend a day as bars across the tile's full width, with the peak marked and the dates at the ends.
-  function costChart(vals, days, fmt, emptyNote) {
-    const max = Math.max(...vals), top = max || 1, n = vals.length, W = 300, H = 80, bw = W / n;
-    const bars = vals.map((v, i) => { const h = v ? Math.max(1, v / top * (H - 8)) : 0;
-      return `<rect x="${(i * bw + bw * 0.15).toFixed(2)}" y="${(H - h).toFixed(2)}" width="${(bw * 0.7).toFixed(2)}" height="${h.toFixed(2)}" fill="#6fb3ff">` +
-        `<title>${esc(days[i])}: ${esc(fmt(v))}</title></rect>`; }).join('');
-    const label = `API cost a day, last ${n} days; peak ${fmt(max)}`;
-    return `<div style="flex:none;display:flex;justify-content:space-between;align-items:baseline;margin-top:2px"><span class="k">API cost a day · last ${n} days</span>` +
-      `<span style="font-size:10px;color:var(--dim)">${max ? 'peak ' + esc(fmt(max)) : ''}</span></div>` +
-      `<div style="position:relative;flex:1;min-height:40px;border-bottom:1px solid rgba(255,255,255,0.12)">` +
-      `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(label)}" style="position:absolute;inset:0;width:100%;height:100%">` +
-      `<line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" stroke="rgba(255,255,255,0.08)" vector-effect="non-scaling-stroke"></line>${bars}</svg>` +
-      (emptyNote ? `<div class="empty" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center">${esc(emptyNote)}</div>` : '') +
-      `</div><div style="flex:none;display:flex;justify-content:space-between;font-size:10px;color:var(--dim)"><span>${esc(days[0].slice(5))}</span><span>today</span></div>`;
-  }
-  // AI usage: one line chart, a line per model (new tokens a day), with a legend of totals underneath.
-  function modelChart(rows, days, byDay, list, sum, today) {
-    const series = rows.map(([id], i) => ({ id, c: MODEL_COLOUR[i] || '#8a93a8', v: days.map(dd => (byDay[dd] || {})[id] || 0) }));
-    const max = Math.max(1, ...series.flatMap(s => s.v)), n = days.length, W = 300, H = 80;
-    const x = i => n > 1 ? i / (n - 1) * W : W / 2, y = v => H - 2 - v / max * (H - 6);
-    const grid = [0.5, 1].map(f => `<line x1="0" x2="${W}" y1="${y(max * f).toFixed(1)}" y2="${y(max * f).toFixed(1)}" stroke="rgba(255,255,255,0.08)" vector-effect="non-scaling-stroke"></line>`).join('');
-    const lines = series.map(s => `<polyline fill="none" stroke="${s.c}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" ` +
-      `points="${s.v.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}"></polyline>`).join('');
-    const label = `New tokens a day by model, last ${n} days; peak ${fmtTokens(max)}`;
-    return `<div style="position:relative;flex:1;min-height:60px"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(label)}" ` +
-      `style="position:absolute;inset:0;width:100%;height:100%">${grid}${lines}</svg>` +
-      `<span style="position:absolute;right:0;top:-2px;font-size:10px;color:var(--dim)">${fmtTokens(max)}/day</span></div>` +
-      `<div style="display:flex;justify-content:space-between;font-size:10px;color:var(--dim);margin-top:-4px"><span>${esc(days[0].slice(5))}</span><span>today</span></div>` +
-      `<div class="chips">${rows.map(([id, tot], i) => `<span class="chip" style="display:inline-flex;gap:6px;align-items:center;--c:${series[i].c}">` +
-        `<span class="dot"></span>${esc(modelName(id, list))} · ${fmtTokens(tot)} (${Math.round(tot / sum * 100)}%) · today ${fmtTokens(today[id] || 0)}</span>`).join('')}</div>`;
-  }
-  const lastDays = n =>Array.from({ length: n }, (_, i) => dayISO(new Date(Date.now() - (n - 1 - i) * 864e5)));
+  let msPipe = null, msPipeErr = '', msPipeBusy = false;
+  const lastDays = n => Array.from({ length: n }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (n - 1 - i)); return dayISO(d); });
   const esc = s => escapeHtml(String(s == null ? '' : s));
   const money = (n, cur) => n == null || isNaN(+n) ? '—' :
     new Intl.NumberFormat('en-AU', { style: 'currency', currency: cur || 'AUD', maximumFractionDigits: 0 }).format(+n);
   const norm = s => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
   const dayISO = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const agoSay = secs => secs < 90 ? 'just now' : secs < 3600 ? `${Math.round(secs / 60)} min ago` :
-    secs < 86400 ? `${Math.round(secs / 3600)} h ago` : `${Math.round(secs / 86400)} d ago`;
-  const MODEL_COLOUR = ['#bad367', '#6fb3ff', '#ff9f43', '#c9a7ff', '#8a93a8'];
-  function modelName(id, list) {
-    const hit = (list || []).find(m => String(id).startsWith(m.id));
-    if (hit) return hit.name;
-    // An older model not in the picker: claude-opus-5 → "Opus 5", claude-sonnet-4-6 → "Sonnet 4.6".
-    const m = /^claude-([a-z]+)-(\d+)(?:-(\d))?(?:-\d{8})?$/.exec(String(id));
-    return m ? `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? '.' + m[3] : ''}` : String(id).replace(/^claude-/, '');
+    secs < 86400 ? `${Math.round(secs / 3600)} h ago` : `${Math.round(secs / 86400)} days ago`;
+  const usd = n => 'US$' + Math.round(+n || 0).toLocaleString('en-AU');
+
+  const mcTile = (title, note, inner, style) =>
+    `<section class="mc"${style ? ` style="${style}"` : ''}><h3>${title}<span class="note">${note || ''}</span></h3>${inner}</section>`;
+  const mcNums = rows => '<div class="nums">' + rows.map(([v, label, c]) => `<div><b${c ? ` style="color:${c}"` : ''}>${esc(v)}</b><span>${esc(label)}</span></div>`).join('') + '</div>';
+  const mcKey = (c, label) => `<span><i class="key" style="background:${c}"></i>${esc(label)}</span>`;
+  // Bars across: [name, value, what to say, colour].
+  function mcBars(rows, width, height) {
+    const max = Math.max(1, ...rows.map(r => +r[1] || 0));
+    return `<div class="bars" style="--l:${width}px;--h:${height}px">` + rows.map(([name, v, say, c]) =>
+      `<span title="${esc(name)}">${esc(name)}</span><u data-tip="${esc(`${name}: ${say}`)}">${+v > 0 ? `<i style="width:${+v / max * 100}%;background:${c}"></i>` : ''}</u><span>${esc(say)}</span>`).join('') + '</div>';
   }
-  // Where each tile sits (CSS order): four rows, wide tiles down the left, Clients tall in the third column.
-  const MC_ORDER = ['AI usage', 'Clients · summary', 'Needs you', 'AI cost', 'Priorities', 'Agent fleet', 'Money · Xero',
-    "Today's meetings", 'Pipeline &amp; leads', 'Client progress', 'System health'];
-  function mcTile(cls, key, note, inner, extra) {
-    return `<section class="mc ${cls}" style="order:${MC_ORDER.indexOf(key)}"><div class="th"><div class="k">${key}</div>` +
-      `<span style="display:inline-flex;gap:8px;align-items:center;min-width:0">${note ? `<span class="note">${note}</span>` : ''}${extra || ''}</span></div>${inner}</section>`;
+  const mcDay = day => new Date(day + 'T12:00').toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' });
+  // Columns over days: each day is a list of [value, colour] stacked from the bottom.
+  function mcCols(days, stacks, tips, label, middle) {
+    const max = Math.max(0.000001, ...stacks.map(s => s.reduce((n, x) => n + x[0], 0)));
+    return `<div class="cols" role="img" aria-label="${esc(label)}">` + stacks.map((s, i) => `<div data-tip="${esc(`${mcDay(days[i])}: ${tips[i]}`)}">` +
+      s.filter(x => x[0] > 0).reverse().map(x => `<i style="height:${Math.max(1, x[0] / max * 94)}%;background:${x[1]}"></i>`).join('') + '</div>').join('') +
+      `</div><div class="axis"><span>${mcDay(days[0])}</span><span>${esc(middle)}</span><span>today</span></div>`;
   }
-  // A 7 / 30 days switch for a tile's header (data-period="<tile>:<days>").
-  const periodSeg = (which, cur) => `<span class="seg" style="flex:none">${[7, 30].map(p =>
-    `<button type="button" data-period="${which}:${p}" class="${cur === p ? 'on' : ''}">${p} days</button>`).join('')}</span>`;
+  // Heat boxes: nothing is grey, the rest in four steps (for the days, a quarter of the used ones in each).
+  const MC_GREEN = ['#1b1d22', '#0d4a1c', '#0b7a22', '#15ac38', '#6fe58a'], MC_ORANGE = ['#1b1d22', '#5a2509', '#9a3f10', '#e76624', '#ffb083'];
+  function mcSteps(values) {
+    const v = values.filter(n => n > 0).sort((a, b) => a - b), cut = [0.25, 0.5, 0.75].map(f => v[Math.floor(v.length * f)]);
+    return n => n > 0 ? 1 + cut.filter(c => n >= c).length : 0;
+  }
+  const mcRamp = ramp => `<div class="legend"><span>Quiet ${ramp.map(c => `<i class="key" style="background:${c};margin:0 2px 0 0"></i>`).join('')} Busy</span></div>`;
+  const MC_WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  function mcCalendar(days) {   // days start on a Monday, so every seven fill a column
+    const step = mcSteps(days.map(d => d.tokens));
+    let html = '<b></b>' + MC_WEEK.map((w, i) => `<b>${i % 2 ? '' : w}</b>`).join(''), month = '';
+    days.forEach((d, i) => {
+      if (i % 7 === 0) {
+        const m = new Date(d.day + 'T12:00').toLocaleDateString('en-AU', { month: 'short' });
+        html += `<b>${m === month ? '' : m}</b>`; month = m;
+      }
+      html += `<i style="background:${MC_GREEN[step(d.tokens)]}" data-tip="${esc(`${mcDay(d.day)}: ${fmtTokens(d.tokens)} new tokens, ${d.sessions} ${d.sessions === 1 ? 'session' : 'sessions'}`)}"></i>`;
+    });
+    return `<div class="cal" role="img" aria-label="New tokens each day over the last 13 weeks">${html}</div>${mcRamp(MC_GREEN)}`;
+  }
+  const mcHour = h => `${h % 12 || 12}${h < 12 ? 'a' : 'p'}`;
+  function mcHours(grid) {
+    const used = [...Array(24).keys()].filter(h => grid.some(r => r[h] > 0));
+    const from = Math.min(7, ...used), to = Math.max(17, ...used), hours = [...Array(to - from + 1).keys()].map(i => i + from);
+    const max = Math.max(...grid.flat()), step = n => n > 0 ? 1 + [0.13, 0.33, 0.66].filter(f => n >= max * f).length : 0;   // share of the busiest hour
+    return `<div class="hours" style="--n:${hours.length}" role="img" aria-label="New tokens by weekday and hour, last 30 days">` + grid.map((row, w) => `<b>${MC_WEEK[w]}</b>` +
+      hours.map(h => `<i style="background:${MC_ORANGE[step(row[h])]}" data-tip="${MC_WEEK[w]} ${h % 12 || 12}${h < 12 ? 'am' : 'pm'}: ${esc(fmtTokens(row[h]))} new tokens"></i>`).join('')).join('') +
+      '<b></b>' + hours.map((h, i) => `<b>${hours.length > 13 && i % 2 ? '' : mcHour(h)}</b>`).join('') + `</div>${mcRamp(MC_ORANGE)}`;
+  }
+  const msTip = document.createElement('div');
+  msTip.id = 'ms-tip'; msTip.hidden = true; msEl.appendChild(msTip);
+  msEl.addEventListener('mousemove', e => {
+    const t = e.target.closest('[data-tip]');
+    msTip.hidden = !t;
+    if (!t) return;
+    msTip.textContent = t.dataset.tip;
+    msTip.style.left = Math.min(e.clientX + 12, innerWidth - msTip.offsetWidth - 8) + 'px';
+    msTip.style.top = Math.min(e.clientY + 16, innerHeight - msTip.offsetHeight - 8) + 'px';
+  });
+  msEl.addEventListener('mouseleave', () => { msTip.hidden = true; });
 
   function openMission() {
     msEl.hidden = false; msOpen = true;
     renderMission();
     loadMission(false);
   }
-  function closeMission() { msEl.hidden = true; msOpen = false; }
+  function closeMission() { msEl.hidden = true; msOpen = false; msTip.hidden = true; }
   msEl.querySelector('.close').onclick = closeMission;
   msEl.querySelector('.refresh').onclick = () => loadMission(true);
   window.addEventListener('keydown', e => {
@@ -7434,9 +7430,8 @@ const tc = THEME.colour;
     // Each tile fills in as its data lands, rather than all waiting for the slowest.
     const show = () => { if (msOpen) renderMission(); };
     const get = async (path, key) => { try { msData[key] = await api(path); } catch (err) { msData[key] = { error: err.message }; } show(); };
-    Promise.all([get(`/api/metrics?period=${msUsagePeriod}`, 'metrics'), get('/api/models', 'models'),
-      get('/api/approvals', 'approvals'), get('/api/hires', 'hires'), get('/api/actions', 'actions'),
-      get('/api/crm?kind=organizations', 'crm'), get('/api/mission', 'mission'), get(`/api/fleet?period=${msFleetPeriod}`, 'fleet'),
+    Promise.all([get('/api/ai-activity', 'ai'), get('/api/approvals', 'approvals'), get('/api/hires', 'hires'), get('/api/actions', 'actions'),
+      get('/api/mission', 'mission'), get('/api/fleet?period=7', 'fleet'),
       get('/api/costs' + (fresh ? '?refresh=1' : ''), 'costs'), pollCrew().then(show)]);
     if ((!msPipe || fresh) && !msPipeBusy) {   // monday, about 15 to 40 seconds when not cached
       msPipeBusy = true; show();
@@ -7444,263 +7439,145 @@ const tc = THEME.colour;
         .then(() => { msPipeBusy = false; show(); });
     }
     // The slow ones: Outlook (about 20 s when not cached) and Xero (about 30 s when not cached).
-    if (!msToday || fresh) api('/api/today').then(d => { msToday = d; msTodayErr = ''; }, err => { msTodayErr = err.message; })
-      .then(() => msOpen && renderMission());
+    if (!msToday || fresh) api('/api/today').then(d => { msToday = d; msTodayErr = ''; }, err => { msTodayErr = err.message; }).then(show);
     if ((!msXero || fresh) && !msXeroBusy) {
-      msXeroBusy = true;
-      if (msOpen) renderMission();
+      msXeroBusy = true; show();
       api('/api/xero' + (fresh ? '?refresh=1' : '')).then(d => { msXero = d; msXeroErr = ''; }, err => { msXeroErr = err.message; })
-        .then(() => { msXeroBusy = false; if (msOpen) renderMission(); });
+        .then(() => { msXeroBusy = false; show(); });
     }
   }
 
+  // Halo's own health, as one line in the header: what's connected, and what couldn't be read.
+  function missionHealth() {
+    const feeds = [['Outlook', msToday, msTodayErr], ['Xero', msXero, msXeroErr], ['monday', msPipe, msPipeErr]].filter(f => !(f[1] && f[1].setup));
+    const bad = feeds.filter(f => f[2]).map(f => f[0]), wait = feeds.filter(f => !f[1] && !f[2]).map(f => f[0]);
+    const fine = ['Halo', ...feeds.filter(f => f[1] && !f[2]).map(f => f[0])];
+    const line = bad.length ? `Couldn't read ${bad.join(' or ')}` : wait.length ? `Reading ${wait.join(', ')}…`
+      : fine.length > 1 ? `${fine.slice(0, -1).join(', ')} and ${fine[fine.length - 1]} all fine` : 'Halo is running fine';
+    return `<span><i class="key" style="background:${bad.length ? 'var(--late)' : wait.length ? '#8a93a8' : '#0aac23'}"></i>${line}</span>`;
+  }
+
   function renderMission() {
-    const now = new Date();
+    const now = new Date(), d = msData, wait = say => `<div class="wait">${say || 'Loading…'}</div>`, oops = say => `<div class="empty">${esc(say)}</div>`;
     msEl.querySelector('.when').textContent = now.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' }) +
       ' · ' + now.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
-    const d = msData, wait = '<div class="wait">Loading…</div>';
-    const tiles = [];
-
-    // AI usage, today and over the bar's period, split by model.
-    {
-      const m = d.metrics, t = m && m.tokens;
-      let inner = wait;
-      if (m && m.error) inner = `<div class="empty">${esc(m.error)}</div>`;
-      else if (t) {
-        const list = (d.models && d.models.models) || [];
-        // One graph per model: new tokens a day over the bar's period (at most 30 bars), largest model first.
-        const span = PERIOD_LABEL[m.period] || `${m.period} days`;
-        const days = lastDays(Math.min(30, m.period)), byDay = Object.fromEntries((t.daily || []).map(x => [x.day, x.m]));
-        const rows = Object.entries(t.models || {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
-        const sum = rows.reduce((s, r) => s + r[1], 0) || 1;
-        inner = `<div class="nums"><div><div class="big">${fmtTokens(t.today || 0)}</div><div class="l">new tokens today</div></div>` +
-          `<div><div class="big">${fmtTokens(t.fresh)}</div><div class="l">${esc(span)}</div></div>` +
-          `<div><div class="big">${fmtTokens(t.cached)}</div><div class="l">cached reads · ${esc(span)}</div></div>` +
-          `<div><div class="big">${fmtTokens(t.jarvis)}</div><div class="l">by Halo &amp; the team</div></div></div>` +
-          (rows.length ? modelChart(rows.slice(0, 5), days, byDay, list, sum, t.models_today || {})
-            : '<div class="empty">No per-model split yet. It fills in as new sessions are logged.</div>');
-      }
-      const md = d.models;
-      const note = md && !md.error ? `Halo: ${esc(modelName(md.chat, md.models))} · team: ${esc(modelName(md.jobs, md.models))}` : '';
-      tiles.push(mcTile('wide', 'AI usage', note, inner, periodSeg('usage', msUsagePeriod)));
-    }
-
-    // Clients: your CRM's organisations (those marked client first). Set up when there are none yet.
-    {
-      let inner = wait, note = '';
-      const orgs = d.crm && d.crm.rows;
-      if (d.crm && d.crm.error) inner = setupNote(esc(d.crm.error));
-      else if (orgs && !orgs.length) inner = setupNote('No clients yet. Add them as organisations in your CRM ' +
-        '(PKM/CRM/Organizations), or tell Halo "add Acme as a client".');
-      else if (orgs) {
-        const isClient = r => /client/i.test(r.sub || '');
-        const clients = orgs.filter(isClient), list = clients.length ? clients : orgs;
-        note = `${orgs.length} organisations`;
-        inner = `<div class="nums"><div><div class="big">${clients.length}</div><div class="l">clients</div></div>` +
-          `<div><div class="big">${orgs.length - clients.length}</div><div class="l">other organisations</div></div></div><div class="body">` +
-          list.map(r => `<button type="button" class="li" data-note="${esc(r.path)}" style="--c:${isClient(r) ? '#bad367' : '#8a93a8'}"><span class="dot"></span>` +
-            `<span class="t">${esc(r.name)}<span>${esc(r.sub || '')}</span></span></button>`).join('') + '</div>';
-      }
-      tiles.push(mcTile('tall good', 'Clients · summary', esc(note), inner));
-    }
+    msEl.querySelector('.health').innerHTML = missionHealth();
 
     // Needs you: the team's approvals and questions, and new hires waiting on a yes.
-    {
-      const ap = (d.approvals && d.approvals.pending) || [], hires = (d.hires && d.hires.hires) || [];
-      const n = ap.length + hires.length;
-      const inner = !d.approvals ? wait : `<div class="big" style="${n ? 'color:#ffb46b' : ''}">${n}</div><div class="body">` +
-        (n ? ap.map(a => `<button type="button" class="li" data-open="crew" style="--c:#ff9f43"><span class="dot"></span>` +
-          `<span class="t">${esc(a.asker || a.agent)}: ${esc(a.kind === 'question' ? 'has a question' : (a.plain || a.what || a.tool))}</span></button>`).join('') +
-          hires.map(h => `<button type="button" class="li" data-open="crew" style="--c:#6fb3ff"><span class="dot"></span>` +
-          `<span class="t">New hire: ${esc(h.name)}<span>${esc(h.role || '')}</span></span></button>`).join('')
-          : '<div class="empty">Nothing is waiting on you.</div>') + '</div>';
-      tiles.push(mcTile(n ? 'alert' : '', 'Needs you', n ? 'click to answer' : '', inner));
-    }
+    const needs = (() => {
+      const ap = (d.approvals && d.approvals.pending) || [], hires = (d.hires && d.hires.hires) || [], n = ap.length + hires.length;
+      const row = (say, go) => `<button type="button" class="li" data-open="crew"><span class="t" title="${esc(say)}">${esc(say)}</span><span class="r go">${go}</span></button>`;
+      const inner = !d.approvals ? wait() : d.approvals.error ? oops(d.approvals.error) : !n ? '<div class="empty">Nothing is waiting on you.</div>' : '<div class="rows">' +
+        ap.map(a => row(`${a.asker || a.agent}: ${a.kind === 'question' ? 'has a question' : (a.plain || a.what || a.tool)}`, a.kind === 'question' ? 'Answer' : 'Approve')).join('') +
+        hires.map(h => row(`New hire: ${h.name}${h.role ? ', ' + h.role : ''}`, 'Decide')).join('') + '</div>';
+      return mcTile('Needs you', n || '', inner, '--c:var(--brand)');
+    })();
 
-    // Priorities, from Actions: A = every overdue action (anyone's, owner shown when not mine) and mine
-    // due today; B = mine due in the next 7 days.
-    {
-      let inner = wait, note = '';
+    // Today's meetings, from the Outlook card's feed. Finished ones fade.
+    const meetings = (() => {
+      const ev = (msToday && msToday.events) || [];
+      const inner = !msToday ? (msTodayErr ? setupNote('Your meetings, from Outlook. Connect Microsoft 365 in claude.ai (Settings, Connectors) first.') : wait('Checking Outlook…')) : !ev.length ? '<div class="empty">Diary clear today.</div>'
+        : '<div class="rows">' + ev.map(e => {
+          const s = toToday(e.start), en = toToday(e.end), past = en ? en < now : s && s < now;
+          return `<div class="li" style="${past ? 'opacity:.5' : ''}"><b style="width:66px;flex:none">${esc(e.start)}</b><span class="t" title="${esc(e.title)}">${esc(e.title)}</span>` +
+            `<span class="r" style="max-width:35%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(e.location || '')}</span></div>`;
+        }).join('') + '</div>';
+      return mcTile("Today's meetings", 'Outlook', inner, '--c:var(--blue)');
+    })();
+
+    // Priorities, from Actions: every overdue action (anyone's, owner shown when not mine), then mine due in the next 7 days.
+    const priorities = (() => {
+      let inner = wait(), note = '';
       const acts = d.actions && d.actions.actions;
       if (acts) {
         const me = norm(SETUP.user_name || ''), today = dayISO(), week = dayISO(new Date(Date.now() + 7 * 864e5));
         const open = acts.filter(a => !a.done), mine = open.filter(a => norm(a.owner) === me);
-        const overdue = open.filter(a => a.due && a.due < today).sort((a, b) => a.due.localeCompare(b.due));
-        const A = overdue.concat(mine.filter(a => a.due === today)), B = mine.filter(a => a.due && a.due > today && a.due <= week);
-        const fallback = !A.length && !B.length ? [...mine].sort((a, b) => (b.raised || '').localeCompare(a.raised || '')).slice(0, 5) : [];
-        note = `${overdue.length} overdue · ${mine.length} open are mine`;
-        const who = a => norm(a.owner) === me || !a.owner ? '' : ` · ${String(a.owner).replace(/-/g, ' ')}`;
-        const row = (a, g) => `<button type="button" class="li" data-open="actions">${g ? `<span class="grade${g === 'B' ? ' b' : ''}">${g}</span>` : ''}` +
-          `<span class="t">${esc(a.action)}${a.due && a.due < today ? `<span style="color:#ffb46b">overdue since ${esc(a.due)}${esc(who(a))}</span>` : ''}</span>` +
-          `<span class="r">${a.due ? esc(a.due.slice(5)) : ''}</span></button>`;
-        inner = '<div class="body">' + A.map(a => row(a, 'A')).join('') + B.map(a => row(a, 'B')).join('') +
-          (fallback.length ? '<div class="empty">Nothing of yours is due this week. Newest open:</div>' + fallback.map(a => row(a, '')).join('') : '') +
-          (!mine.length ? '<div class="empty">No open actions are yours.</div>' : '') + '</div>';
-      } else if (acts === undefined && d.actions && d.actions.error) inner = `<div class="empty">${esc(d.actions.error)}</div>`;
-      tiles.push(mcTile('', 'Priorities', esc(note), inner));
-    }
+        const due = open.filter(a => a.due && a.due < today).concat(mine.filter(a => a.due && a.due >= today && a.due <= week)).sort((a, b) => a.due.localeCompare(b.due));
+        const list = due.length ? due : [...mine].sort((a, b) => (b.raised || '').localeCompare(a.raised || '')).slice(0, 3);
+        note = `${mine.length} open are mine`;
+        const when = a => !a.due ? '' : a.due < today ? `<span class="late">${mcDay(a.due)}, overdue</span>` : a.due === today ? '<span class="late">Today</span>' : mcDay(a.due);
+        const who = a => norm(a.owner) === me || !a.owner ? '' : ` (${String(a.owner).replace(/-/g, ' ')})`;
+        inner = !list.length ? '<div class="empty">No open actions are yours.</div>' : (due.length ? '' : '<div class="empty">Nothing is due this week. Newest open:</div>') + '<div class="rows">' +
+          list.map(a => `<button type="button" class="li" data-open="actions"><span class="t" title="${esc(a.action + who(a))}">${esc(a.action + who(a))}</span><span class="r">${when(a)}</span></button>`).join('') + '</div>';
+      } else if (d.actions && d.actions.error) inner = oops(d.actions.error);
+      return mcTile('Priorities', esc(note), inner, '--c:var(--pink)');
+    })();
 
-    // Money, from Xero.
-    {
-      const xSetup = msXero && msXero.setup, x = xSetup ? null : msXero;
-      let inner;
-      if (xSetup) inner = setupNote('Cash, money owed to you and bills due, from Xero. Connect Xero in claude.ai, then switch it on here.');
-      else if (x) inner = `<div class="big">${money(x.cash, x.currency)}</div><div class="l" style="font-size:11px;color:var(--dim);margin-top:-6px">cash in bank</div><div class="body">` +
-        `<div class="li">Owed to us<span class="r" style="color:var(--ink)">${money(x.owed_to_us, x.currency)}</span></div>` +
-        `<div class="li">Overdue 30+ days<span class="r" style="color:${x.overdue_30 ? '#ffb46b' : 'var(--ink)'}">${money(x.overdue_30, x.currency)}` +
-        `${x.overdue_customers ? ` · ${esc(x.overdue_customers)} ${x.overdue_customers == 1 ? 'client' : 'clients'}` : ''}</span></div>` +
-        `<div class="li">Bills due this week<span class="r" style="color:var(--ink)">${money(x.bills_due_week, x.currency)}</span></div>` +
-        (x.top_owing || []).slice(0, 3).map(o => `<div class="li"><span class="t" style="color:var(--dim)">${esc(o.name)}</span><span class="r">${money(o.amount, x.currency)}</span></div>`).join('') + '</div>';
-      else if (msXeroBusy) inner = '<div class="wait">Reading Xero… about 30 seconds.</div>';
-      else inner = `<div class="empty">${esc(msXeroErr || 'Not read yet.')}</div>`;
-      tiles.push(mcTile('', 'Money · Xero', x ? `read ${esc(x.fetched)}${msXeroBusy ? ' · refreshing' : ''}` : '', inner));
-    }
+    // Claude usage: new tokens a day, stacked by model family.
+    const ai = d.ai && !d.ai.error ? d.ai : null, aiWait = d.ai && d.ai.error ? oops(d.ai.error) : wait('Adding up the logs…');
+    const month = ai ? ai.days.slice(-30) : [], sum = (rows, f) => rows.reduce((n, x) => n + (+f(x) || 0), 0);
+    const usage = (() => {
+      if (!ai) return mcTile('Claude usage by model', '30 days', aiWait);
+      const FAMILY = [['Opus', /opus/, 'var(--opus)'], ['Sonnet', /sonnet/, 'var(--blue)'], ['Haiku', /haiku/, 'var(--aqua)'], ['Other', null, '#8a93a8']];
+      const split = x => FAMILY.map(([, re]) => sum(Object.entries(x.m), ([id]) => (re ? re.test(id) : !/opus|sonnet|haiku/.test(id)) ? x.m[id] : 0));
+      const rows = month.map(split), used = FAMILY.map((_, i) => rows.some(r => r[i] > 0));
+      const peak = Math.max(0, ...rows.map(r => sum(r, n => n)));
+      return mcTile('Claude usage by model', '30 days',
+        mcNums([[fmtTokens(sum(ai.days.slice(-7), x => x.tokens)), 'new tokens, 7 days'], [ai.sessions_7d, 'sessions, 7 days'], [fmtTokens(month[month.length - 1].tokens), 'today']]) +
+        `<div class="legend">${FAMILY.filter((_, i) => used[i]).map(f => mcKey(f[2], f[0])).join('')}</div>` +
+        mcCols(month.map(x => x.day), rows.map(r => r.map((n, i) => [n, FAMILY[i][2]])),
+          rows.map(r => FAMILY.map((f, i) => r[i] ? `${f[0]} ${fmtTokens(r[i])}` : '').filter(Boolean).join(', ') || 'not used'),
+          'New tokens a day by model, last 30 days', `busiest day ${fmtTokens(peak)}`));
+    })();
+    const calendar = mcTile('Every day, last 13 weeks', 'one box a day', ai ? mcCalendar(ai.days) : aiWait);
+    const hours = mcTile('When we use AI most', '30 days, by hour', ai ? mcHours(ai.hours) : aiWait);
 
-    // The team: who is working now (left) and each agent's work over the last 7 or 30 days (right).
-    {
-      const live = (crew.workers || []).filter(w => !w.done);
-      const f = d.fleet, rows = (f && f.agents) || [];
-      const topMin = Math.max(1, ...rows.map(r => r.minutes));
-      const hrs = m => m >= 60 ? `${(m / 60).toFixed(1)} h` : `${m} min`;
-      const hist = !f ? wait : f.error ? `<div class="empty">${esc(f.error)}</div>` : !rows.length
-        ? `<div class="empty">No agent work in the last ${f.period} days.</div>`
-        : '<div class="body"><table><thead><tr><th>Agent</th><th>Jobs</th><th>Time</th><th>Asks</th><th>Tokens</th></tr></thead><tbody>' +
-          rows.slice(0, 14).map(r => `<tr><td><span style="display:inline-flex;gap:6px;align-items:center;--c:${colourOf(r.agent)}"><span class="dot"></span>${esc(r.agent)}</span>` +
-            `<span class="bar" style="display:block;margin-top:3px;max-width:140px;height:3px;--c:${colourOf(r.agent)}"><i style="width:${Math.round(r.minutes / topMin * 100)}%"></i></span></td>` +
-            `<td>${r.jobs}</td><td>${hrs(r.minutes)}</td><td>${r.asks}</td><td>${r.tokens ? fmtTokens(r.tokens) : '—'}</td></tr>`).join('') + '</tbody></table></div>';
-      const inner = `<div class="cols"><div><div class="big">${live.length} <small>working now · ${(crew.team || []).length} on the team</small></div><div class="body">` +
-        (live.length ? live.map(w => `<button type="button" class="li" data-open="crew" style="--c:${colourOf(w.agent)}"><span class="dot"></span>` +
-          `<span class="t">${esc(w.agent)}<span>${esc(w.project)}${w.activity ? ' · ' + esc(w.activity) : ''}</span></span></button>`).join('')
-          : '<div class="empty">Everyone is idle. Give Larry a job from the chat.</div>') + '</div></div>' +
-        `<div><div class="th"><span class="k">History</span><span class="seg">${[7, 30].map(p =>
-          `<button type="button" data-fleet="${p}" class="${msFleetPeriod === p ? 'on' : ''}">${p} days</button>`).join('')}</span></div>${hist}` +
-        '<div style="font-size:10.5px;color:var(--dim)">Asks: your messages to that agent. Tokens are counted from 14 Nov on.</div></div></div>';
-      tiles.push(mcTile('wide', 'Agent fleet', '', inner));
-    }
+    // What we pay: the plans you entered, and the API spend Anthropic reports (4 to 24 h behind).
+    const cost = (() => {
+      const c = d.costs, setup = '<button type="button" class="link" data-open="costs">Set up</button>';
+      if (!c || c.error) return mcTile('What we pay for AI', setup, c ? oops(c.error) : wait());
+      const cur = c.currency || 'AUD', api = c.api, days = lastDays(30), by = Object.fromEntries(((api && api.daily) || []).map(x => [x.day, x.usd]));
+      const spend = days.map(x => +by[x] || 0), total = sum(spend, n => n);
+      if (!c.plans.length && !api) return mcTile('What we pay for AI', setup, '<div class="empty">Add your Claude plan in Set up to see what you pay. An Anthropic Admin API key adds API spend a day.</div>');
+      const plan = !c.plans.length ? 'a month, no plans entered' : c.plans.length === 1 ? `a month, ${c.plans[0].name}` : `a month, ${c.plans.length} plans`;
+      return mcTile('What we pay for AI', setup,
+        mcNums([[(cur === 'AUD' ? 'A' : '') + money(c.plan_monthly, cur), plan, 'var(--aqua)'], ...(api ? [[usd(total), 'API usage, 30 days', 'var(--gold)']] : [])]) +
+        (api ? '<div class="sub">API spend a day, US$</div>' + mcCols(days, spend.map(n => [[n, 'var(--gold)']]), spend.map(n => 'US$' + n.toFixed(2)), 'API spend a day, last 30 days', `highest ${usd(Math.max(...spend))}`)
+          : `<div class="empty" style="flex:1">${esc(c.apiProblem || 'Add an Anthropic Admin API key in Set up to see API spend.')}</div>`) +
+        (ai ? `<div class="sub" title="Claude Code sessions and Larry's jobs on this computer, at Anthropic's API prices">The plan's work would have cost about ${usd(sum(month, x => x.usd))} at API prices.</div>` : ''));
+    })();
 
-    // AI cost: plan costs you set, plus 30 days of API spend by API key (Anthropic's cost data, 4 to 24 h behind).
-    {
-      const c = d.costs;
-      let inner = wait;
-      if (c && c.error) inner = `<div class="empty">${esc(c.error)}</div>`;
-      else if (c) {
-        const cur = c.currency || 'AUD', api = c.api;
-        const usd = n => new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'USD', maximumFractionDigits: n < 100 ? 2 : 0 }).format(n);
-        // Every API key together; the busiest key is named underneath.
-        const app = api && { name: api.keys.length ? `All API keys (busiest: ${api.keys[0].name})` : 'All API keys', usd: api.total,
-          tokens: api.keys.reduce((n, k) => n + (k.tokens || 0), 0), daily: Object.fromEntries(api.daily.map(x => [x.day, x.usd])) };
-        const P = msCostPeriod, days = lastDays(P);
-        // Totals for the chosen period, summed from the daily figures (older servers send only 30-day totals).
-        const sumDays = obj => days.reduce((s, dd) => s + (+(obj || {})[dd] || 0), 0);
-        const hasTokDays = api && api.keys.some(k => k.daily_tokens);
-        const appUsd = app ? (P === 30 ? app.usd : sumDays(app.daily)) : 0;
-        const appTok = app ? (P === 30 || !hasTokDays ? app.tokens : api.keys.reduce((n, k) => n + sumDays(k.daily_tokens), 0)) : 0;
-        const plans = c.plans.length ? c.plans.map(p => `${esc(p.name)} ${money(p.monthly, cur)}/mo`).join(' · ') : 'No plans entered yet';
-        const apiBig = app ? usd(appUsd) : '—';
-        const apiSub = app ? `${esc(app.name)} · ${fmtTokens(appTok)} tokens · ${P} days (USD)`
-          : c.apiProblem ? esc(c.apiProblem) : 'API cost needs an Anthropic Admin API key: click Set up';
-        // One compact row of totals, then the daily chart filling the rest of the tile.
-        const top = `<div class="nums" style="flex:none;flex-wrap:nowrap"><div style="min-width:0"><div class="big">${money(c.plan_monthly, cur)}</div>` +
-          `<div class="l" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">plans a month · ${plans}</div></div>` +
-          `<div style="min-width:0"><div class="big">${apiBig}</div><div class="l" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${apiSub}</div></div></div>`;
-        const chart = app ? costChart(days.map(dd => app.daily[dd] || 0), days, usd)
-          : costChart(days.map(() => 0), days, usd, 'The daily API cost chart fills in once the Admin key is added (Set up, top right).');
-        inner = top + chart +
-          (api ? `<div style="flex:none;font-size:10px;color:var(--dim)">Anthropic data to ${esc(String(api.refreshed || '').slice(0, 16).replace('T', ' '))} UTC, 4 to 24 h behind</div>` : '');
-      }
-      tiles.push(mcTile('wide', 'AI cost', '<button type="button" class="link" data-open="costs">Set up</button>', inner, periodSeg('cost', msCostPeriod)));
-    }
-
-    // Client progress comes with the client tracker, which isn't in this Halo yet.
-    tiles.push(mcTile('', 'Client progress', '', setupNote('Each client\'s work stream and how far along it is. ' +
-      'This needs the client tracker: ask Richie if you\'d like it.', true)));
-
-    // Pipeline & leads, from the monday CRM (Deals and Leads boards).
-    {
+    // Pipeline and leads, from the monday CRM (Deals and Leads boards).
+    const pipeline = (() => {
       const p = msPipe;
-      let inner;
-      const pSetup = p && p.setup;
-      if (pSetup) inner = setupNote('Your sales pipeline, wins, new leads and follow-ups due, from monday CRM. Paste your Deals board link in Set up.');
-      else if (p) {
-        const st = p.stages || [], open = st.filter(x => x.kind === 'open'), wonRows = st.filter(x => x.kind === 'won');
-        const won = { count: wonRows.reduce((n, x) => n + (+x.count || 0), 0), value: wonRows.reduce((n, x) => n + (+x.value || 0), 0) };
-        const openVal = open.reduce((n, x) => n + (+x.value || 0), 0), openN = open.reduce((n, x) => n + (+x.count || 0), 0);
-        const topV = Math.max(1, ...open.map(x => +x.value || 0));
-        // Totals on one row (pipeline, won, new leads), then the open stages, compact enough to fit the tile.
-        const left = `<div style="overflow:hidden"><div class="nums" style="flex-wrap:nowrap;gap:24px">` +
-          `<div><div class="big" style="font-size:22px">${money(openVal)}</div><div class="l" style="white-space:nowrap">open pipeline · ${openN} deals</div></div>` +
-          `<div><div class="big" style="color:#3ddc97;font-size:22px">${money(won.value)}</div><div class="l" style="white-space:nowrap">won · ${won.count} deals</div></div>` +
-          `<div><div class="big" style="font-size:22px">${esc(p.new_leads_7d ?? '—')}</div><div class="l" style="white-space:nowrap">new leads · 7 days</div></div></div>` +
-          `<div style="display:flex;flex-direction:column;gap:2px;margin-top:4px">` +
-          open.slice(0, 4).map(x => `<div class="mrow" style="grid-template-columns:160px minmax(0,1fr) 120px;font-size:12.5px;padding:1px 0;--c:#6fb3ff"><span>${esc(x.stage)}</span>` +
-            `<span class="bar" style="height:7px"><i style="width:${Math.round((+x.value || 0) / topV * 100)}%"></i></span>` +
-            `<span class="r" style="font-size:12px;color:var(--ink)">${x.count} · ${money(x.value)}</span></div>`).join('') + '</div></div>';
-        const leadChips = `<div class="chips" style="margin-top:6px">${(p.leads || []).filter(l => l.count && l.status).slice(0, 6).map(l => `<span class="chip">${esc(l.status)} ${esc(l.count)}</span>`).join('')}</div>`;
-        const fu = p.followups || [];
-        const right = `<div><div class="k">Follow-ups due</div><div class="body">` + (fu.length ? fu.map(x =>
-          `<div class="li" style="--c:#ffb347"><span class="dot"></span><span class="t">${esc(x.name)}<span>${esc(x.stage || '')}${x.owner ? ' · ' + esc(x.owner) : ''}</span></span>` +
-          `<span class="r">${esc(x.date || '')}${x.value ? ' · ' + money(x.value) : ''}</span></div>`).join('') : '<div class="empty">No follow-ups due.</div>') +
-          `</div>${leadChips}</div>`;
-        inner = `<div class="cols" style="grid-template-columns:minmax(0,1.75fr) minmax(0,1fr)">${left}${right}</div>`;   // follow-ups narrower
-      } else if (msPipeBusy) inner = '<div class="wait">Reading monday… about 30 seconds.</div>';
-      else inner = `<div class="empty">${esc(msPipeErr || 'Not read yet.')}</div>`;
-      tiles.push(mcTile('wide', 'Pipeline &amp; leads', p && !pSetup ? `<a href="${esc(p.board)}" target="_blank" rel="noopener" style="color:var(--brand)">monday CRM ↗</a> · read ${esc(p.fetched)}${msPipeBusy ? ' · refreshing' : ''}` : 'monday CRM', inner));
-    }
+      if (p && p.setup) return mcTile('Pipeline and leads', 'monday', setupNote('Your sales pipeline, wins, new leads and follow-ups due, from monday CRM. Paste your Deals board link in Set up.'));
+      if (!p) return mcTile('Pipeline and leads', 'monday', msPipeBusy ? wait('Reading monday… about 30 seconds.') : oops(msPipeErr || 'Not read yet.'));
+      const SHADE = ['#cfc7fb', '#b5a8f6', '#9887ef', '#7b68dc'];
+      const pipe = (p.stages || []).filter(x => x.kind === 'open'), wonRows = (p.stages || []).filter(x => x.kind === 'won');
+      const won = { count: sum(wonRows, x => x.count), value: sum(wonRows, x => x.value) };
+      const late = (p.followups || []).slice(0, 4).map(x => {
+        const n = Math.round((new Date(dayISO() + 'T12:00') - new Date(x.date + 'T12:00')) / 864e5);
+        return [x.name || '', Math.max(0, n) || 0, isNaN(n) ? 'no date' : n > 0 ? `${n} ${n === 1 ? 'day' : 'days'}` : 'today', 'var(--late)'];
+      });
+      const leads = (p.leads || []).filter(l => l.status && +l.count > 0).sort((a, b) => b.count - a.count).slice(0, 4)
+        .map((l, i) => [l.status, +l.count, ['#4b4f7a', '#7b68dc', '#cfc7fb', '#e24d8b'][i]]);
+      return mcTile('Pipeline and leads', `<a href="${esc(p.board)}" target="_blank" rel="noopener">monday ↗</a>`,
+        mcNums([[money(sum(pipe, x => x.value)), `open pipeline, ${sum(pipe, x => x.count)} deals`, 'var(--violet)'], [money(won.value), `won, ${won.count} deals`, 'var(--won)']]) +
+        `<div class="two"><div>${mcBars(pipe.slice(0, 5).map((x, i) => [x.stage, x.value, `${x.count} · ${money(x.value)}`, SHADE[Math.min(i, 3)]]), 84, 18)}</div><div>` +
+        (late.length ? `<div class="sub">Follow-ups, days late</div>${mcBars(late, 96, 11)}` : '<div class="sub">No follow-ups are due.</div>') +
+        (leads.length ? `<div class="sub">Leads${p.new_leads_7d == null ? '' : `, ${esc(p.new_leads_7d)} new in 7 days`}</div><div class="split">${leads.map(l => `<i style="flex:${l[1]};background:${l[2]}" data-tip="${esc(`${l[0]}: ${l[1]}`)}"></i>`).join('')}</div>` +
+          `<div class="legend">${leads.map(l => mcKey(l[2], `${l[0]} ${l[1]}`)).join('')}</div>` : '') + '</div></div>');
+    })();
 
-    // Today's meetings, from the Outlook card's feed.
-    {
-      let inner;
-      if (msToday) {
-        const ev = msToday.events || [];
-        inner = '<div class="body">' + (ev.length ? ev.map(e => {
-          const s = toToday(e.start), en = toToday(e.end), past = en ? en < new Date() : s && s < new Date();
-          return `<div class="li" style="${past ? 'opacity:.5' : ''}"><b style="font-weight:600;width:64px;flex:none">${esc(e.start)}</b>` +
-            `<span class="t">${esc(e.title)}<span>${esc(e.location || '')}</span></span></div>`;
-        }).join('') : '<div class="empty">Diary clear today.</div>') + '</div>';
-      } else inner = msTodayErr ? setupNote('Today\'s meetings, from Outlook. Connect Microsoft 365 in claude.ai (Settings, Connectors), then Set up, Check again.')
-        : '<div class="wait">Checking Outlook…</div>';
-      tiles.push(mcTile('', "Today's meetings", msToday ? `Outlook · ${esc(msToday.fetched || '')}` : '', inner));
-    }
+    // Money from Xero, with the agents underneath.
+    const moneyTile = (() => {
+      const x = msXero, xero = x && x.setup ? setupNote('Cash, money owed to you and bills due, from Xero. Connect Xero in claude.ai, then switch it on here.') : x ? mcNums([[money(x.cash, x.currency), 'cash in bank', 'var(--won)']]) + mcBars([
+        ['Owed to us', x.owed_to_us, money(x.owed_to_us, x.currency), 'var(--blue)'], ['Bills, week', x.bills_due_week, money(x.bills_due_week, x.currency), 'var(--pink)'],
+        ['Overdue 30+', x.overdue_30, money(x.overdue_30, x.currency), 'var(--late)']], 84, 14)
+        : msXeroBusy ? wait('Reading Xero… about 30 seconds.') : oops(msXeroErr || 'Not read yet.');
+      const f = d.fleet, live = (crew.workers || []).filter(w => !w.done).length;
+      const time = m => m >= 60 ? `${(m / 60).toFixed(1)} h` : `${m} min`;
+      const fleet = !f ? wait() : f.error ? oops(f.error) : !f.agents.length ? oops('No agent work in the last 7 days.')
+        : mcBars(f.agents.slice(0, 4).map(r => [r.agent, r.minutes, `${time(r.minutes)} · ${r.jobs} ${r.jobs === 1 ? 'job' : 'jobs'}`, colourOf(r.agent)]), 84, 12);
+      return mcTile('Money and agents', 'Xero', xero + `<h3 style="margin-top:4px">Agents<span class="note">${live ? `${live} working now · ` : ''}hours, 7 days</span></h3>${fleet}`);
+    })();
 
-    // Halo's own health.
-    {
-      const row = (ok, name, say) => `<div class="li" style="--c:${ok === null ? '#8a93a8' : ok ? '#3ddc97' : '#ff9f43'}"><span class="dot"></span>${name}<span class="r">${say}</span></div>`;
-      const inner = '<div class="body">' + row(true, 'Halo server', 'responding') +
-        row(msToday ? true : msTodayErr ? false : null, 'Outlook', msToday ? `read ${esc(msToday.fetched || '')}` : msTodayErr ? 'not reachable' : 'checking') +
-        row(msXero && msXero.setup ? null : msXero ? true : msXeroErr ? false : null, 'Xero',
-          msXero && msXero.setup ? 'not set up' : msXero ? `read ${esc(msXero.fetched)}` : msXeroErr ? 'not reachable' : 'checking') +
-        row(msPipe && msPipe.setup ? null : msPipe ? true : msPipeErr ? false : null, 'monday CRM',
-          msPipe && msPipe.setup ? 'not set up' : msPipe ? `read ${esc(msPipe.fetched)}` : msPipeErr ? 'not reachable' : 'checking') +
-        row(d.metrics && !d.metrics.error, 'Usage log', d.metrics && d.metrics.tokens ? `since ${esc(d.metrics.tokens.since || '')}` : '…') + '</div>';
-      tiles.push(mcTile('', 'System health', '', inner));
-    }
-
-    msGrid.innerHTML = tiles.join('');
-    msGrid.querySelectorAll('[data-note]').forEach(b => { b.onclick = () => { closeMission(); openDoc(b.dataset.note, false); }; });
-    msGrid.querySelectorAll('[data-open="connect"]').forEach(b => { b.onclick = openConnections; });
-    msGrid.querySelectorAll('[data-open="crew"]').forEach(b => { b.onclick = () => { closeMission(); openCrew(); }; });
-    msGrid.querySelectorAll('[data-open="actions"]').forEach(b => { b.onclick = () => { closeMission(); showActions(); }; });
-    msGrid.querySelectorAll('[data-open="costs"]').forEach(b => { b.onclick = openCostSetup; });
-    msGrid.querySelectorAll('[data-period]').forEach(b => { b.onclick = async () => {
-      const [which, p] = b.dataset.period.split(':');
-      if (which === 'cost') {   // the cost data already holds 30 days a day at a time, so no new fetch
-        msCostPeriod = +p;
-        try { localStorage.setItem('halo-cost-period', msCostPeriod); } catch (_) {}
-        renderMission(); return;
-      }
-      msUsagePeriod = +p;
-      try { localStorage.setItem('halo-usage-period', msUsagePeriod); } catch (_) {}
-      msData.metrics = null; renderMission();
-      try { msData.metrics = await api(`/api/metrics?period=${msUsagePeriod}`); } catch (err) { msData.metrics = { error: err.message }; }
-      if (msOpen) renderMission();
-    }; });
-    msGrid.querySelectorAll('[data-fleet]').forEach(b => { b.onclick = async () => {
-      msFleetPeriod = +b.dataset.fleet;
-      try { localStorage.setItem('halo-fleet-period', msFleetPeriod); } catch (_) {}
-      msData.fleet = null; renderMission();
-      try { msData.fleet = await api(`/api/fleet?period=${msFleetPeriod}`); } catch (err) { msData.fleet = { error: err.message }; }
-      if (msOpen) renderMission();
-    }; });
+    msBoard.innerHTML = `<div class="strip">${needs}${meetings}${priorities}</div><div class="grid">${usage}${calendar}${cost}${pipeline}${moneyTile}${hours}</div>`;
+    msTip.hidden = true;   // what it pointed at has just been redrawn
+    msBoard.querySelectorAll('[data-open="crew"]').forEach(b => { b.onclick = () => { closeMission(); openCrew(); }; });
+    msBoard.querySelectorAll('[data-open="actions"]').forEach(b => { b.onclick = () => { closeMission(); showActions(); }; });
+    msBoard.querySelectorAll('[data-open="connect"]').forEach(b => { b.onclick = openConnections; });
+    msBoard.querySelectorAll('[data-open="costs"]').forEach(b => { b.onclick = openCostSetup; });
   }
 
   // A tile with nothing connected yet: what it would show, and a Set up button (or, for something this Halo
@@ -7723,8 +7600,7 @@ const tc = THEME.colour;
     '<label for="mc-leads">Leads board link (optional)</label>' +
     '<input id="mc-leads" class="leads" placeholder="https://yourteam.monday.com/boards/…">' +
     '<div class="help"><b>Outlook meetings:</b> connect Microsoft 365 in claude.ai, then <button type="button" class="link recheck">check again</button>.<br>' +
-    '<b>Clients:</b> come from the organisations in your CRM folder; mark them as clients.<br>' +
-    '<b>AI cost:</b> use Set up on the AI cost tile.</div>' +
+    '<b>AI cost:</b> use Set up on the What we pay for AI card.</div>' +
     '<div class="msg" role="status"></div>' +
     '<div class="acts"><button type="button" class="cancel">Close</button><button type="submit">Save</button></div>';
   msEl.appendChild(msConn);
@@ -9768,7 +9644,7 @@ const tc = THEME.colour;
     { id: 't.bar', ch: 'topbar', target: () => metricsEl,
       say: 'Along the top are your numbers at a glance. Each one opens information about your productivity.' },
     { id: 't.mission', ch: 'topbar', target: () => tMission.el,
-      say: "Mission control, first on the bar, opens one board with everything: AI use and cost, clients, what needs you, priorities, the team, money, your pipeline and today's meetings. Anything not connected yet shows a Set up button: press it to connect Xero, your monday boards or Outlook." },
+      say: "Mission control, first on the bar, opens one board of charts: what needs you, today's meetings and priorities along the top, then AI use and cost, your pipeline, money and your team. Point at any box or bar for its number. Anything not connected yet shows a Set up button: press it to connect Xero, your monday boards or Outlook." },
     { id: 't.tokens', ch: 'topbar', target: () => tTokens.el,
       say: 'Tokens shows you how many tokens your sessions have used. The drop-down menu lets you change the period.' },
     { id: 't.meeting', ch: 'topbar', target: () => tMeeting.el,
