@@ -236,6 +236,7 @@ It takes a minute or two. If it stops to ask a question, answer it yourself from
 Tell them, in about four lines:
 
 - "Jarvis is open in your browser. **Click anywhere to wake him**, and he'll walk you through a short welcome (voice, colours, your team, Outlook)."
+- "Part of it is **Mission control**, one screen with the few things you want to see at a glance. Halo asks what matters to you (money, sales, projects, your website, a spreadsheet) and where it lives now, then helps you connect it. Allow about three minutes. Have your logins for those systems handy: you sign in on Claude's own Connectors page, never in Halo."
 - "Your notes live in <KNOWLEDGE>. Jarvis is installed separately in <ROOT> and just links to it."
 - Windows: "Next time, just double-click **Halo** on your desktop." Mac: "Next time, click **Halo** in your Dock (or find it in Launchpad)."
 - "Use Chrome or Edge: they have the best voices." On a Mac, add: "The first time you talk to Halo, Chrome asks to use the microphone: click **Allow**. If your Mac asks too, allow Chrome in System Settings, Privacy & Security, Microphone."
@@ -249,6 +250,7 @@ That's it. Don't list what you did unless they ask. Don't mention Obsidian unles
 - **Update Jarvis:** Jarvis checks for a new version when it starts and once a day. When there is one, a flashing **Update now** pill appears at the top centre of the screen; one click installs it. They can also say "update yourself" in the chat to check straight away. It replaces program files only (in `ROOT\app` and `KNOWLEDGE\.jarvis-app`), never notes, `config.json` or `data\`. For older installs without that tile, see below.
 - **Stop Jarvis:** run the launcher with `--stop` (Windows `& "<PY>" "<ROOT>\app\launch.py" --stop`; Mac `"<PY>" "<ROOT>/app/launch.py" --stop`), or restart the computer.
 - **Move the knowledge folder:** stop Jarvis, move the folder, then run setup from its new place, pointing at the same Jarvis folder: `"<PY>" "<NEW KNOWLEDGE>/.jarvis-app/setup.py" --install "<ROOT>"` (Windows: with `&` in front). It updates `config.json`, rebuilds the index and restarts Jarvis. Settings and chat history stay.
+- **Set up or change Mission control:** open Mission control and press **Set up my board** (later, **Change my board**), or say "set up my Mission control". It starts the interview; the answers, tiles and last figures are kept in `<ROOT>/app/data/board.json`. If they ask you for help connecting something: connectors are added at claude.ai, Settings, Connectors, with the same account Claude Code is signed in with, then **Check again** in Halo. A system with no connector works from an Excel or CSV export: choose the file, or the folder the exports are saved in.
 - **Rerun the welcome:** in the browser console, run `JARVIS_ONBOARD()`.
 - **Uninstall:** stop Jarvis, then delete the `<ROOT>` folder and the shortcuts: on Windows the two Halo shortcuts (called Jarvis on installs not yet updated to 2026.11.12.8); on a Mac `~/Applications/Halo.app` (and drag it off the Dock). That removes the program, including the private Python copy. The knowledge folder is theirs: leave it unless they ask you to delete it too.
 

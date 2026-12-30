@@ -678,6 +678,52 @@
   #mission .setup .msg { font-size: 12px; color: #ffcf8a; min-height: 1em; }
   #mission .setup .acts { display: flex; gap: 8px; justify-content: flex-end; }
   #mission .setup .link { font: inherit; font-size: inherit; color: var(--brand); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+  /* A board set up through the interview: the user's own tiles first, as many rows as it takes. */
+  #mission .grid.own { flex: none; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: 304px; }
+  .mc .old { font-size: 12px; color: var(--dim); margin-top: auto; } .mc .old.bad { color: var(--late); }
+  #mission .grid.own h3 .note, #bset .mc h3 .note { max-width: 45%; flex: none; }
+  .mc .cols.few { gap: 6px; } .mc .cols.two2 > div { flex-direction: row; align-items: flex-end; justify-content: center; } .mc .cols.two2 i { flex: 1; min-width: 0; border-radius: 3px 3px 0 0; } .mc .axis.each { gap: 6px; } .mc .axis.each span { flex: 1; min-width: 0; text-align: center; white-space: nowrap; font-size: 11px; display: flex; justify-content: center; }
+  .mc .spark { flex: 1; min-height: 40px; width: 100%; overflow: visible; }
+  .mc .goal { position: relative; display: block; height: 14px; border-radius: 4px; background: rgba(255,255,255,0.09); overflow: hidden; } .mc .goal i { display: block; height: 100%; }
+  @media (max-width: 1100px) { #mission .grid.own { grid-template-columns: minmax(0, 1fr); } }
+  /* The interview itself. */
+  #bset { position: fixed; inset: 0; z-index: 72; display: grid; place-items: center; background: rgba(5, 7, 20, 0.82); backdrop-filter: blur(5px); }
+  #bset .card { width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 40px); box-sizing: border-box; display: flex; flex-direction: column;
+    border-radius: 18px; background: #12152e; border: 1px solid var(--edge); color: var(--ink); box-shadow: 0 24px 80px rgba(0,0,0,0.6); font-size: 14px; line-height: 1.5; }
+  #bset .card.plan { width: min(1080px, calc(100vw - 32px)); }
+  #bset .top { display: flex; align-items: center; gap: 12px; padding: 16px 22px 0; font-size: 12px; color: var(--dim); }
+  #bset .top .x { margin-left: auto; }
+  #bset .in { padding: 10px 22px 6px; overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.25) transparent; }
+  #bset h2 { margin: 0 0 12px; font-size: 21px; line-height: 1.3; font-weight: 600; } #bset h3 { margin: 18px 0 8px; font-size: 14px; }
+  #bset p { margin: 0 0 12px; color: var(--dim); } #bset .err { color: #ffcf8a; min-height: 1.4em; margin: 8px 0 0; }
+  #bset button { font: inherit; font-size: 13px; color: var(--ink); background: rgba(255,255,255,0.05); border: 1px solid var(--edge); border-radius: 999px; padding: 7px 15px; cursor: pointer; }
+  #bset button:hover { background: rgba(255,255,255,0.11); } #bset button:disabled { opacity: 0.5; cursor: default; }
+  #bset button.go { background: var(--brand); color: #10142a; border-color: transparent; font-weight: 600; }
+  #bset button.x { width: 32px; height: 32px; padding: 0; } #bset .link { border: 0; background: none; padding: 0; color: var(--brand); text-decoration: underline; }
+  #bset .opts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  #bset .opts button { padding: 9px 15px; font-size: 14px; } #bset .opts button.on { background: var(--brand); color: #10142a; border-color: transparent; font-weight: 600; }
+  #bset .say { position: relative; } #bset textarea, #bset input[type=text] { width: 100%; box-sizing: border-box; font: inherit; color: var(--ink); background: rgba(255,255,255,0.05);
+    border: 1px solid var(--edge); border-radius: 12px; padding: 10px 46px 10px 13px; resize: vertical; }
+  #bset .say .mic { position: absolute; right: 8px; top: 8px; width: 32px; height: 32px; padding: 6px; } #bset .say .mic svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+  #bset .say .mic.on { background: #ff6b7e; color: #fff; }
+  #bset .foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 22px 18px; } #bset .foot .push { margin-left: auto; }
+  #bset .thinking { display: flex; align-items: center; gap: 12px; min-height: 120px; color: var(--dim); font-size: 15px; }
+  #bset .thinking i, #bset .busy i { width: 12px; height: 12px; border-radius: 50%; background: var(--brand); animation: bsetp 1.1s ease-in-out infinite; display: inline-block; }
+  @keyframes bsetp { 50% { opacity: 0.25; transform: scale(0.7); } }
+  #bset .srcs { display: grid; gap: 8px; }
+  #bset .src { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 14px; border: 1px solid var(--edge); border-radius: 12px; }
+  #bset .src > div { flex: 1 1 260px; min-width: 0; } #bset .src small { display: block; color: var(--dim); font-size: 12.5px; }
+  #bset .src .dot { width: 10px; height: 10px; border-radius: 50%; background: #ffcf8a; flex: none; } #bset .src .dot.ok { background: #8fdc6a; }
+  #bset .src a.btn { color: #10142a; background: var(--brand); border-radius: 999px; padding: 7px 15px; font-size: 13px; font-weight: 600; text-decoration: none; }
+  #bset .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  #bset .tiles .mc { height: 236px; position: relative; cursor: default; } #bset .tiles .mc.off { opacity: 0.4; }
+  #bset .tiles .pick { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  #bset input[type=checkbox] { accent-color: #bad367; width: 16px; height: 16px; margin: 0; }
+  #bset .keep { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 16px; } #bset .keep label { display: flex; gap: 9px; align-items: center; cursor: pointer; }
+  #bset .tiles, #mission { --blue: rgb(51 140 237); --opus: rgb(231 102 36); --aqua: rgb(0 168 136); --gold: rgb(210 142 5); --pink: rgb(226 77 139); --violet: rgb(152 135 239); --won: rgb(61 220 151); --late: rgb(251 179 21); --mc-bg: #0a0a0c; }
+  .popwin .ob-card .row button { cursor: pointer; }
+  .popwin[data-kind="board-offer"] { height: auto; }
+  #bset .mc .nums { gap: 2px 18px; } #bset .mc .nums b { font-size: 19px; }
   .metric.mission-tile .v { color: var(--brand); }
   #crew { position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; padding: 18px 22px 22px;
     box-sizing: border-box; background: rgba(8, 10, 26, 0.86); backdrop-filter: blur(6px); }
@@ -1291,7 +1337,7 @@ const tc = THEME.colour;
 <div id="mission" hidden role="dialog" aria-modal="true" aria-label="Mission control">
   <header><div><div class="kick">Mission control</div><h2 class="when"></h2></div>
     <div class="health" role="status"></div>
-    <div class="tools"><button class="refresh" type="button" title="Re-read everything, including Xero and monday">Refresh</button></div>
+    <div class="tools"><button class="own-set" type="button" hidden title="Choose what this board shows">Set up my board</button> <button class="refresh" type="button" title="Re-read everything, including your connected tools">Refresh</button></div>
     <button class="close" type="button" title="Close (Esc)" aria-label="Close">✕</button></header>
   <div class="board"></div>
   <form class="setup" hidden aria-label="AI cost setup">
@@ -4910,6 +4956,7 @@ const tc = THEME.colour;
     else if (a.type === 'vaultactivity') showMeetings();
     else if (a.type === 'tofile') showNotes();
     else if (a.type === 'outlook') tMeeting.el.click();
+    else if (a.type === 'missioncontrol') { if (boardAsked(a.subject)) openInterview({ plan: !!(bData && (bData.set_up || bData.draft)) }); else openMission(); }
     else if (a.type === 'galaxy') flyToSubject(a.subject);
     else if (a.type === 'close') closeWindows(a.what);
     else if (a.type === 'job') { trackJob(a.job); setStatus('thinking', 'the team is writing it; it opens here when done', 6000); }
@@ -6855,7 +6902,7 @@ const tc = THEME.colour;
     try { info = await api('/api/setup'); } catch (_) { return; }
     Object.assign(SETUP, info);
     try { localStorage.setItem('jarvis-setup', JSON.stringify(SETUP)); } catch (_) {}
-    if (info.onboarded && !force) { setTimeout(askToolsOnce, 4000); setTimeout(() => maybeOfferTour(info), info.tour_seen ? 9000 : 1500); return; }   // installs from before the tools question
+    if (info.onboarded && !force) { setTimeout(askToolsOnce, 4000); setTimeout(() => maybeOfferTour(info), info.tour_seen ? 9000 : 1500); setTimeout(offerBoard, 15000); return; }   // installs from before the tools question
     onboardStarted = true;
     runOnboarding(info);
   }
@@ -6970,7 +7017,7 @@ const tc = THEME.colour;
         title: 'Welcome. I am Halo.',
         say: "Good day. I am Halo, and I look after your notes and your team. First things first: what should I call you?",
         body: () => `<p>I look after your notes, answer questions out loud and pass real work to your AI team.
-          A minute of setup and we are done. You can skip anything.</p>
+          A few minutes of setup and we are done. You can skip anything.</p>
           <label for="ob-name">Your first name</label><input type="text" id="ob-name" maxlength="60" value="${esc(SETUP.user_name)}" autocomplete="given-name">
           <label for="ob-addr">How should I address you? (optional: sir, madam, boss, or just your name)</label>
           <input type="text" id="ob-addr" maxlength="40" value="${esc(SETUP.address)}">`,
@@ -7055,6 +7102,17 @@ const tc = THEME.colour;
         next: () => toolsChooserSave(card, toolsState.tools)
       },
       {
+        title: 'Mission control',
+        say: 'Next, Mission control: one screen with the few things you want to see at a glance. Shall we work out what goes on yours? It takes about three minutes.',
+        nextLabel: 'Set up my board',
+        body: () => `<p><strong>Mission control</strong> is one screen of charts: what needs you, today's meetings, and the few numbers that
+          tell you how things are going.</p><p>I'll ask what you want to keep an eye on (money, sales, projects, your website, a
+          spreadsheet, anything) and where it lives now, then help you connect it.</p>
+          <p class="note">About three minutes. Skip it if you like: it's always there in Mission control, under <em>Set up my board</em>.</p>`,
+        next: () => openInterview({ after: false }),
+        skip: () => api('/api/board', { op: 'later' }).catch(() => {})
+      },
+      {
         title: 'Obsidian (optional)',
         say: 'One optional extra. Your notes are plain files, so you do not need anything else. If you would like to browse and edit them by hand, Obsidian is a good free app for it.',
         body: () => `<p>Your notes are plain Markdown files, so <strong>nothing else is needed</strong>. If you want to browse
@@ -7092,7 +7150,7 @@ const tc = THEME.colour;
         <div class="row">
           ${i > 0 ? '<button type="button" data-a="back">Back</button>' : ''}
           ${st.done ? '' : '<button type="button" data-a="skip">Skip</button>'}
-          <button type="button" class="primary" data-a="next">${st.done ? 'Start' : 'Next'}</button>
+          <button type="button" class="primary" data-a="next">${st.done ? 'Start' : st.nextLabel || 'Next'}</button>
         </div>`;
       if (st.wire) st.wire();
       card.querySelectorAll('button[data-a]').forEach(b => { b.onclick = () => go(b.dataset.a); });
@@ -7105,6 +7163,7 @@ const tc = THEME.colour;
       const st = steps[i];
       if (a === 'back') { i = Math.max(0, i - 1); return render(); }
       if (a === 'next' && st.next) await st.next();
+      if (a === 'skip' && st.skip) st.skip();
       if (st.done || i === steps.length - 1) {
         await saveSetup({ onboarded: true });
         wrap.remove();
@@ -7417,11 +7476,11 @@ const tc = THEME.colour;
     renderMission();
     loadMission(false);
   }
-  function closeMission() { msEl.hidden = true; msOpen = false; msTip.hidden = true; }
+  function closeMission() { msEl.hidden = true; msOpen = false; clearTimeout(bPoll); msTip.hidden = true; }
   msEl.querySelector('.close').onclick = closeMission;
   msEl.querySelector('.refresh').onclick = () => loadMission(true);
   window.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || msEl.hidden) return;
+    if (e.key !== 'Escape' || msEl.hidden || document.getElementById('bset')) return;
     e.stopPropagation(); closeMission();
   }, true);
 
@@ -7429,6 +7488,7 @@ const tc = THEME.colour;
   async function loadMission(fresh) {
     // Each tile fills in as its data lands, rather than all waiting for the slowest.
     const show = () => { if (msOpen) renderMission(); };
+    loadBoard(fresh);
     const get = async (path, key) => { try { msData[key] = await api(path); } catch (err) { msData[key] = { error: err.message }; } show(); };
     Promise.all([get('/api/ai-activity', 'ai'), get('/api/approvals', 'approvals'), get('/api/hires', 'hires'), get('/api/actions', 'actions'),
       get('/api/mission', 'mission'), get('/api/fleet?period=7', 'fleet'),
@@ -7569,14 +7629,20 @@ const tc = THEME.colour;
       const time = m => m >= 60 ? `${(m / 60).toFixed(1)} h` : `${m} min`;
       const fleet = !f ? wait() : f.error ? oops(f.error) : !f.agents.length ? oops('No agent work in the last 7 days.')
         : mcBars(f.agents.slice(0, 4).map(r => [r.agent, r.minutes, `${time(r.minutes)} · ${r.jobs} ${r.jobs === 1 ? 'job' : 'jobs'}`, colourOf(r.agent)]), 84, 12);
+      const agentsOnly = bData && bData.set_up && x && x.setup;   // no Xero on a board they've set up: just the agents
+      if (agentsOnly) return mcTile('Your agents', `${live ? `${live} working now · ` : ''}hours, 7 days`, fleet);
       return mcTile('Money and agents', 'Xero', xero + `<h3 style="margin-top:4px">Agents<span class="note">${live ? `${live} working now · ` : ''}hours, 7 days</span></h3>${fleet}`);
     })();
 
-    msBoard.innerHTML = `<div class="strip">${needs}${meetings}${priorities}</div><div class="grid">${usage}${calendar}${cost}${pipeline}${moneyTile}${hours}</div>`;
+    // Their own tiles first, once they've been through the interview; then the standard ones they kept.
+    const own = bData && bData.set_up ? bData.tiles : [], gone = new Set(own.length ? bData.hidden : []);
+    const rest = [['usage', usage], ['calendar', calendar], ['cost', cost], ['pipeline', own.length && msPipe && msPipe.setup ? '' : pipeline], ['money', moneyTile], ['hours', hours]];
+    msBoard.innerHTML = `<div class="strip">${needs}${meetings}${priorities}</div><div class="grid${own.length ? ' own' : ''}">${own.map((t, i) => bTile(t, i)).join('')}${rest.map(([k, html]) => gone.has(k) ? '' : html).join('')}</div>`;
     msTip.hidden = true;   // what it pointed at has just been redrawn
     msBoard.querySelectorAll('[data-open="crew"]').forEach(b => { b.onclick = () => { closeMission(); openCrew(); }; });
     msBoard.querySelectorAll('[data-open="actions"]').forEach(b => { b.onclick = () => { closeMission(); showActions(); }; });
     msBoard.querySelectorAll('[data-open="connect"]').forEach(b => { b.onclick = openConnections; });
+    msBoard.querySelectorAll('[data-open="board"]').forEach(b => { b.onclick = () => openInterview({ plan: true }); });
     msBoard.querySelectorAll('[data-open="costs"]').forEach(b => { b.onclick = openCostSetup; });
   }
 
@@ -7631,6 +7697,261 @@ const tc = THEME.colour;
       loadMission(true);
     } catch (err) { msConnMsg.textContent = err.message; }
   };
+
+  // ---- The Mission control interview, and the tiles it makes (30 Dec 2026) ----------------------
+  // Halo asks what you want to see at a glance and where it lives, plans the tiles, helps connect each
+  // source (a Claude connector or a spreadsheet) and shows the real figures before anything is saved.
+  // The server side is board.py. New installs meet it in the welcome; others are offered it once.
+  let bData = null, bPoll = null;
+  const B_COLOURS = ['var(--blue)', 'var(--aqua)', 'var(--violet)', 'var(--gold)', 'var(--pink)', 'var(--opus)'];
+  const bVal = (v, unit, cur) => v == null ? '—' : unit === 'text' ? String(v) : unit === 'money' ? money(v, cur) : unit === 'percent' ? `${+(+v).toFixed(1)}%`
+    : unit === 'hours' ? `${+(+v).toFixed(1)} h` : (+v).toLocaleString('en-AU', { maximumFractionDigits: Math.abs(v) < 100 ? 1 : 0 });
+  function bCols(points, unit, cur, colour, label, series, other) {   // a column a period (or a pair); below zero is amber
+    const two = points.some(p => p.value2 != null), name = i => (series || [])[i] || ['First', 'Second'][i];
+    points = points.slice(two ? -12 : -31);
+    const max = Math.max(0.000001, ...points.flatMap(p => [Math.abs(p.value), Math.abs(p.value2 || 0)])), every = Math.ceil(points.length / 8);
+    const col = (v, c) => `<i style="height:${v ? Math.max(1, Math.abs(v) / max * 94) : 0}%;background:${v < 0 ? 'var(--late)' : c}"></i>`;
+    return (two ? `<div class="legend">${mcKey(colour, name(0))}${mcKey(other, name(1))}</div>` : '') + `<div class="cols few${two ? ' two2' : ''}" role="img" aria-label="${esc(label)}">` + points.map(p =>
+      `<div data-tip="${esc(`${p.label}: ${two ? name(0) + ' ' : ''}${bVal(p.value, unit, cur)}${two ? `, ${name(1)} ${bVal(p.value2, unit, cur)}` : ''}`)}">` + col(p.value, colour) + (two ? col(p.value2, other) : '') + '</div>').join('') + '</div>' +
+      `<div class="axis each">${points.map((p, i) => `<span>${(points.length - 1 - i) % every ? '' : esc(p.label)}</span>`).join('')}</div>`;
+  }
+  function bLine(points, unit, cur, colour, label) {
+    const v = points.map(p => p.value), lo = Math.min(...v), hi = Math.max(...v), n = points.length;
+    const at = points.map((p, i) => [n > 1 ? i / (n - 1) * 100 : 50, 94 - (hi > lo ? (p.value - lo) / (hi - lo) : 0.5) * 84]);
+    return `<svg class="spark" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="${esc(label)}">` +
+      `<polyline points="${at.map(a => a.join(',')).join(' ')}" fill="none" style="stroke:${colour}" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>` +
+      at.map((a, i) => `<rect x="${a[0] - 50 / n}" y="0" width="${100 / n}" height="100" fill="transparent" data-tip="${esc(`${points[i].label}: ${bVal(points[i].value, unit, cur)}`)}"/>`).join('') +
+      `</svg><div class="axis"><span>${esc(points[0].label)}</span><span>${esc(points[n - 1].label)}</span></div>`;
+  }
+  // One tile: its key figures, then the chart it was planned with (or the nearest one its data allows).
+  function bTile(t, i, head) {
+    const d = t.data, colour = B_COLOURS[i % B_COLOURS.length], cur = d && d.currency;
+    let inner = '';
+    if (d) {
+      const nums = d.numbers || [], pts = d.points || [], u = d.points_unit;
+      const past = Object.entries(t.history || {}).map(([day, value]) => ({ label: mcDay(day), value }));
+      if (nums.length) inner += mcNums(nums.map((n, k) => [bVal(n.value, n.unit, cur), n.label, k ? '' : colour]));
+      if (t.chart === 'list' && (d.rows || []).length) inner += '<div class="rows">' + d.rows.map(r =>
+        `<div class="li"><span class="t" title="${esc(r.name)}">${esc(r.name)}</span><span class="r${r.late ? ' late' : ''}">${esc(r.note)}</span></div>`).join('') + '</div>';
+      else if (t.chart === 'progress' && pts.some(p => p.target)) inner += '<div class="bars" style="--l:96px">' + pts.map(p => {
+        const share = p.target ? Math.max(0, Math.min(1, p.value / p.target)) : 0;
+        return `<span title="${esc(p.label)}">${esc(p.label)}</span><span class="goal" data-tip="${esc(`${p.label}: ${bVal(p.value, u, cur)} of ${bVal(p.target, u, cur)}`)}"><i style="width:${share * 100}%;background:${share >= 1 ? 'var(--won)' : colour}"></i></span><span>${p.target ? Math.round(p.value / p.target * 100) + '%' : ''}</span>`;
+      }).join('') + '</div>';
+      else if (t.chart === 'split' && pts.length && pts.every(p => p.value >= 0)) inner += `<div class="split" style="height:26px">${pts.map((p, k) => p.value ? `<i style="flex:${p.value};background:${B_COLOURS[(i + k) % 6]}" data-tip="${esc(`${p.label}: ${bVal(p.value, u, cur)}`)}"></i>` : '').join('')}</div>` +
+        `<div class="legend">${pts.map((p, k) => mcKey(B_COLOURS[(i + k) % 6], `${p.label} ${bVal(p.value, u, cur)}`)).join('')}</div>`;
+      else if (['columns', 'trend'].includes(t.chart) && pts.length > 1) inner += (t.chart === 'trend' ? bLine : bCols)(pts, u, cur, colour, t.title, d.series, B_COLOURS[(i + 3) % 6]);
+      else if (pts.length) inner += mcBars(pts.slice(0, 6).map(p => [p.label, p.value, bVal(p.value, u, cur), p.value < 0 ? 'var(--late)' : colour]), 96, 14);
+      else if (past.length > 2) inner += bLine(past, (nums.find(n => n.unit !== 'text') || {}).unit, cur, colour, t.title + ' each day');
+      const when = d.as_of || (t.at ? agoSay(Date.now() / 1000 - t.at) : '');
+      inner += t.problem ? `<div class="old bad" title="${esc(t.problem)}">Couldn't update: ${esc(t.problem)}</div>` : t.reading ? '<div class="old">Updating…</div>' : when ? `<div class="old">${esc(when)}</div>` : '';
+    } else inner = t.reading ? `<div class="wait">Reading ${esc(t.source)}… up to a minute.</div>` : t.problem
+      ? `<div class="empty" style="margin-bottom:8px">${esc(t.problem)}</div>${head ? '' : '<div><button type="button" class="tbtn" data-open="board" style="padding:5px 14px">Set up</button></div>'}`
+      : `<div class="empty">${esc(t.why || 'Not read yet.')}</div>`;
+    return `<section class="mc${t.off ? ' off' : ''}" data-tile="${esc(t.id)}" title=""><h3>${head || esc(t.title)}<span class="note">${esc(t.source)}</span></h3>${inner}</section>`;
+  }
+  async function loadBoard(fresh) {
+    clearTimeout(bPoll);
+    try { bData = await api('/api/board?' + (fresh ? 'refresh=1' : 'read=1')); } catch (_) { return; }   // no board on this Halo: the standard one shows
+    msEl.querySelector('.own-set').textContent = bData.set_up ? 'Change my board' : 'Set up my board';
+    msEl.querySelector('.own-set').hidden = false;
+    if (msOpen) { renderMission(); if (bData.reading) bPoll = setTimeout(() => loadBoard(false), 4000); }
+  }
+
+  const B_FIRST = [
+    { q: 'What do you do, and what does your business do?', hint: 'A sentence or two is plenty, such as: I run a small building company with six staff.', options: [], many: false, must: true },
+    { q: 'When you sit down in the morning, what do you most want to see at a glance?', hint: 'Pick as many as you like, or say it in your own words.', many: true, must: true,
+      options: ['Money in and out', 'Sales and pipeline', 'Client work', 'Projects and deadlines', 'Website and SEO', 'Marketing', 'Orders and stock', 'Support requests', 'Samples or test results', 'Team workload', 'A spreadsheet I keep'] },
+  ];
+  // Resolves true when a board was saved. `plan` opens the tiles straight away, to change them.
+  function openInterview({ plan = false, after = true } = {}) {
+    return new Promise(done => {
+      if (document.getElementById('bset')) return done(false);
+      const wrap = document.createElement('div');
+      wrap.id = 'bset'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', 'Set up Mission control');
+      wrap.innerHTML = '<div class="card"></div>';
+      document.body.appendChild(wrap);
+      const card = wrap.querySelector('.card');
+      let qs = B_FIRST.map(q => ({ ...q, picked: new Set(), text: '' })), at = 0, round = 0, mic = null, P = null, gone = false;
+      const off = new Set(), trying = new Set(), hidden = new Set();
+      const answers = () => qs.map(q => ({ q: q.q, a: [[...q.picked].join(', '), q.text.trim()].filter(Boolean).join('. ') })).filter(x => x.a);
+      const top = say => `<div class="top"><span>${say}</span><button type="button" class="x" title="Close" aria-label="Close">✕</button></div>`;
+      function close(saved) {
+        if (gone) return;
+        gone = true; if (mic) mic.stop(); stopSpeaking(); wrap.remove(); window.removeEventListener('keydown', keys, true);
+        if (!saved && !(bData && bData.set_up)) api('/api/board', { op: 'later' }).catch(() => {});
+        done(!!saved);
+      }
+      const keys = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(false); } };
+      window.addEventListener('keydown', keys, true);
+      const wireTop = () => { card.querySelector('.x').onclick = () => close(false); };
+      function thinking(say) {
+        if (mic) mic.stop();
+        card.className = 'card';
+        card.innerHTML = top('Mission control') + `<div class="in"><div class="thinking" role="status"><i></i>${say}</div></div>`;
+        wireTop();
+      }
+      function ask() {
+        const q = qs[at];
+        card.className = 'card';
+        card.innerHTML = top(`Mission control · question ${at + 1}${round ? ` of ${qs.length}` : ''}`) + `<div class="in"><h2>${esc(q.q)}</h2>${q.hint ? `<p>${esc(q.hint)}</p>` : ''}` +
+          (q.options.length ? `<div class="opts">${q.options.map((o, i) => `<button type="button" data-o="${i}" aria-pressed="${q.picked.has(o)}" class="${q.picked.has(o) ? 'on' : ''}">${esc(o)}</button>`).join('')}</div>` : '') +
+          `<div class="say"><textarea rows="${q.options.length ? 2 : 3}" maxlength="1000" aria-label="Your answer" placeholder="${q.options.length ? 'Anything else, in your own words' : 'Type it, or press the microphone and say it'}"></textarea><button type="button" class="mic"></button></div>` +
+          `<p class="err" role="status"></p></div><div class="foot">${at ? '<button type="button" class="back">Back</button>' : ''}<span class="push"></span>` +
+          `${q.must ? '' : '<button type="button" class="skip">Not sure</button>'}<button type="button" class="go">Next</button></div>`;
+        wireTop();
+        const box = card.querySelector('textarea');
+        box.value = q.text; box.oninput = () => { q.text = box.value; };
+        if (mic) mic.stop();
+        mic = dictation(box, card.querySelector('.mic'), { said: () => { q.text = box.value; }, heard: () => { q.text = box.value; }, keep: true });
+        card.querySelectorAll('[data-o]').forEach(b => { b.onclick = () => {
+          const o = q.options[+b.dataset.o], on = !q.picked.has(o);
+          if (on && !q.many) q.picked.clear();
+          on ? q.picked.add(o) : q.picked.delete(o);
+          card.querySelectorAll('[data-o]').forEach(x => { const y = q.picked.has(q.options[+x.dataset.o]); x.classList.toggle('on', y); x.setAttribute('aria-pressed', y); });
+        }; });
+        const go = () => {
+          if (q.must && !q.picked.size && !q.text.trim()) { card.querySelector('.err').textContent = 'Tell me a little here, so I can ask the right things next.'; return; }
+          forward();
+        };
+        card.querySelector('.go').onclick = go;
+        box.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(); } };
+        if (card.querySelector('.back')) card.querySelector('.back').onclick = () => { at--; ask(); };
+        if (card.querySelector('.skip')) card.querySelector('.skip').onclick = () => { q.picked.clear(); q.text = ''; forward(); };
+        if (!q.options.length) box.focus();
+        speak(q.q, 2, { replace: true });
+      }
+      function forward() {
+        if (at + 1 < qs.length) { at++; return ask(); }
+        next();
+      }
+      async function next(change) {
+        thinking(change ? 'Changing your board…' : round ? 'Planning your board…' : 'Thinking about what to ask next…');
+        try {
+          const r = await api('/api/board', { op: 'next', round, finish: !!change, answers: change ? answers().concat({ q: 'What would you change about this plan?', a: change }) : answers() });
+          if (gone) return;
+          if (r.ask) { round++; qs = qs.concat(r.ask.map(q => ({ ...q, picked: new Set(), text: '' }))); at++; return ask(); }
+          showPlan(true);
+        } catch (err) {
+          if (gone) return;
+          if (change) return showPlan(false, err.message);
+          at = qs.length - 1; ask(); card.querySelector('.err').textContent = err.message;
+        }
+      }
+      // The plan: what to connect first, then every tile with its real figures as they come in.
+      async function showPlan(first, problem) {
+        if (!P || first) thinking('Checking what is connected…');
+        try { P = await api('/api/board', { op: 'plan', fresh: true }); } catch (err) { if (!gone) { at = Math.max(0, at); ask(); card.querySelector('.err').textContent = err.message; } return; }
+        if (gone) return;
+        if (!P.plan) { at = 0; return ask(); }
+        if (!qs.some(q => q.picked.size || q.text)) qs = P.answers.map(a => ({ q: a.q, options: [], many: false, picked: new Set(), text: a.a }));
+        P.hidden.forEach(h => hidden.add(h));
+        drawPlan(problem);
+        if (first) {
+          const n = P.plan.tiles.length, todo = P.plan.sources.filter(s => s.state !== 'ready').length;
+          speak(`Here's your board: ${n} ${n === 1 ? 'tile' : 'tiles'}. ${todo ? `${todo === 1 ? 'One thing needs' : todo + ' things need'} connecting first.` : 'Everything it needs is connected, so I am reading the figures now.'}`, 3, { replace: true });
+        }
+        P.plan.sources.filter(s => s.state === 'ready' && P.plan.tiles.some(t => t.source === s.id && !P.values[t.id])).forEach(s => tryIt(s.id));
+      }
+      async function tryIt(id) {
+        if (trying.has(id)) return;
+        trying.add(id); drawPlan();
+        try { P = await api('/api/board', { op: 'try', source: id }); } catch (err) { trying.delete(id); if (!gone) drawPlan(err.message); return; }
+        trying.delete(id); if (!gone) drawPlan();
+      }
+      async function file(id, body) {
+        trying.add(id); drawPlan(body.op === 'pick' ? 'Choose it in the window that has opened. If you can’t see it, look behind this one.' : '');
+        let err = '';
+        try { P = await api('/api/board', { ...body, source: id }); } catch (e) { err = e.message; }
+        trying.delete(id);
+        if (gone) return;
+        drawPlan(err);
+        if (!err && (P.plan.sources.find(s => s.id === id) || {}).state === 'ready') tryIt(id);
+      }
+      function sourceRow(s) {
+        const busy = trying.has(s.id), names = P.plan.tiles.filter(t => t.source === s.id).map(t => t.title).join(', ');
+        const link = '<a class="btn" href="https://claude.ai/settings/connectors" target="_blank" rel="noopener">Open Claude’s connectors</a>';
+        const say = s.kind === 'file' ? (s.state === 'ready' ? `${s.folder ? 'Newest file in ' : ''}${s.file}` : s.how || 'Choose the file, or the folder its exports are saved in.')
+          : { ready: 'Connected', signin: `Added, but needs you to sign in. Open Claude’s connectors, find ${s.connector} and sign in.`, failed: 'Added, but it isn’t answering. Try again in a minute.',
+              add: `Not connected yet. Open Claude’s connectors, find ${s.connector}, press Connect and sign in with the account Halo uses.` }[s.state];
+        const acts = busy ? '<span class="busy"><i></i> Working…</span>' : s.kind === 'file'
+          ? `<button type="button" data-a="pick" class="${s.state === 'ready' ? '' : 'go'}">${s.state === 'ready' ? 'Change file' : 'Choose file'}</button><button type="button" data-a="folder">Folder of exports</button><button type="button" data-a="paste" class="link">Paste its address</button>`
+          : s.state === 'ready' ? '<button type="button" data-a="try">Read again</button>' : `${link}<button type="button" data-a="try">Check again</button>`;
+        return `<div class="src" data-s="${esc(s.id)}"><span class="dot${s.state === 'ready' ? ' ok' : ''}"></span><div><b>${esc(s.connector || s.name)}</b><small>${esc(say)}</small><small>For: ${esc(names)}</small></div>${acts}</div>`;
+      }
+      function drawPlan(problem) {
+        const scroll = (card.querySelector('.in') || {}).scrollTop || 0, typed = (card.querySelector('.change') || {}).value || '', src = Object.fromEntries(P.plan.sources.map(s => [s.id, s]));
+        if (mic) mic.stop();
+        const connected = P.plan.sources.every(s => s.state === 'ready');
+        card.className = 'card plan';
+        card.innerHTML = top('Mission control · your board') + `<div class="in"><h2>${connected ? 'Here’s your board' : 'Here’s your board. A few things to connect'}</h2>` +
+          `<p>Halo only reads these. It never changes anything in them, and there are no passwords to type here. You can put the board up now and connect the rest later.</p>` +
+          (P.plan.note ? `<p>${esc(P.plan.note)}</p>` : '') + `<div class="srcs">${P.plan.sources.map(sourceRow).join('')}</div>` +
+          `<h3>Your tiles. Untick any you don’t want</h3><div class="tiles">${P.plan.tiles.map((t, i) => bTile({ ...t, ...(P.values[t.id] || {}), off: off.has(t.id), reading: trying.has(t.source) && src[t.source].state === 'ready',
+            source: src[t.source].connector || src[t.source].name }, i, `<label class="pick"><input type="checkbox" data-t="${esc(t.id)}"${off.has(t.id) ? '' : ' checked'}>${esc(t.title)}</label>`)).join('')}</div>` +
+          `<h3>Something missing or not right?</h3><div class="say"><input type="text" class="change" maxlength="600" placeholder="Such as: add overdue invoices, and show sales by month" aria-label="What to change"><button type="button" class="mic"></button></div>` +
+          `<h3>Halo’s own tiles to keep below yours</h3><div class="keep">${P.builtin.map(b => `<label><input type="checkbox" data-b="${b.id}"${hidden.has(b.id) ? '' : ' checked'}>${esc(b.label)}</label>`).join('')}</div></div>` +
+          `<div class="foot"><button type="button" class="again">Start the questions again</button><span class="err push" role="status" style="margin:0 8px 0 auto">${esc(problem || '')}</span><button type="button" class="go">Put it on my board</button></div>`;
+        wireTop();
+        card.querySelector('.in').scrollTop = scroll;
+        const box = card.querySelector('.change'); box.value = typed;
+        const change = () => { const v = box.value.trim(); if (v) { box.value = ''; next(v); } };
+        box.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); change(); } };
+        mic = dictation(box, card.querySelector('.say .mic'), { said: () => {}, off: () => {} });
+        card.querySelectorAll('[data-t]').forEach(c => { c.onchange = () => { c.checked ? off.delete(c.dataset.t) : off.add(c.dataset.t); c.closest('.mc').classList.toggle('off', !c.checked); }; });
+        card.querySelectorAll('[data-b]').forEach(c => { c.onchange = () => { c.checked ? hidden.delete(c.dataset.b) : hidden.add(c.dataset.b); }; });
+        card.querySelectorAll('.src').forEach(row => {
+          const id = row.dataset.s;
+          row.querySelectorAll('[data-a]').forEach(b => { b.onclick = () => {
+            if (b.dataset.a === 'try') return tryIt(id);
+            if (b.dataset.a !== 'paste') return file(id, { op: 'pick', folder: b.dataset.a === 'folder' });
+            b.outerHTML = '<input type="text" placeholder="Paste the file or folder address and press Enter" aria-label="File address" style="flex:1 1 100%">';
+            const inp = row.querySelector('input'); inp.focus();
+            inp.onkeydown = e => { if (e.key === 'Enter' && inp.value.trim()) { e.preventDefault(); file(id, { op: 'file', path: inp.value.trim() }); } };
+          }; });
+        });
+        card.querySelector('.again').onclick = async () => {
+          try { await api('/api/board', { op: 'plan', restart: true }); } catch (_) {}
+          qs = B_FIRST.map(q => ({ ...q, picked: new Set(), text: '' })); at = 0; round = 0; P = null; ask();
+        };
+        const save = card.querySelector('.go:not([data-a])');
+        save.onclick = async () => {
+          if (box.value.trim()) return change();   // typed but not sent: that change comes first
+          save.disabled = true;
+          try {
+            bData = await api('/api/board', { op: 'save', tiles: P.plan.tiles.map(t => t.id).filter(id => !off.has(id)), hidden: [...hidden] });
+            close(true);
+            if (after) { openMission(); setStatus('done', 'your Mission control board is set up', 5000); }
+          } catch (err) { save.disabled = false; card.querySelector('.foot .err').textContent = err.message; }
+        };
+      }
+      plan ? showPlan(false) : ask();
+    });
+  }
+  msEl.querySelector('.own-set').onclick = () => openInterview({ plan: !!(bData && (bData.set_up || bData.draft)) });
+  const boardAsked = s => /set ?up|interview|change|edit|build|customi[sz]e|optimi[sz]e/i.test(s || '');
+
+  // Halos from before the interview: offered once, when nothing else is asking for attention.
+  // "Not now" brings it back in a week; "No thanks" for good (Mission control keeps its button).
+  async function offerBoard(tries = 0) {
+    const busy = tour || (!offerEl.hidden && tries < 2) || popups.length || document.getElementById('onboard') || document.getElementById('bset') || crewOpen || !msEl.hidden || wantOn || talking;
+    if (busy) { if (tries < 60) setTimeout(() => offerBoard(tries + 1), 20000); return; }
+    let b;
+    try { b = await api('/api/board'); } catch (_) { return; }
+    if (!b.offer) return;
+    const m = await api('/api/mission').catch(() => ({})), had = [m.xero && 'Xero', m.deals_url && 'monday'].filter(Boolean).join(' and ');
+    popup({ kicker: 'New in Halo', title: 'Make Mission control yours?', accent: tc('#bad367'), kind: 'board-offer', render: (bar, content) => {
+      content.innerHTML = `<div class="ob-card"><p>Tell me what you want to see at a glance, and I'll build your board around it: money, sales, projects, your website, a spreadsheet you keep, or whatever matters to you.</p>
+        <p>It's a few questions, about three minutes. Then I'll help you connect what's needed.${had ? ` What you've already set up (${esc(had)}) stays.` : ''}</p>
+        <div class="row"><button type="button" class="link-btn" data-a="no">No thanks</button><button type="button" class="link-btn" data-a="later">Not now</button><button type="button" class="link-btn on" data-a="yes">Set it up</button></div></div>`;
+      const win = content.closest('.popwin'), x = win.querySelector('.x');
+      const leave = op => { win.close(); api('/api/board', { op }).catch(() => {}); };
+      x.onclick = () => leave('later');
+      content.querySelector('[data-a=no]').onclick = () => { leave('no'); setStatus('thinking', 'any time: Mission control > Set up my board', 5000); };
+      content.querySelector('[data-a=later]').onclick = () => leave('later');
+      content.querySelector('[data-a=yes]').onclick = () => { win.close(); openInterview({ plan: b.draft }); };
+    } });
+    speak("I can build Mission control around what you want to see. Shall we set it up?", 2);
+  }
 
   // AI cost setup: plans (name and monthly cost) and the Anthropic Admin API key. The key is sent once,
   // checked by the server against Anthropic, and never sent back to the page.
@@ -9490,6 +9811,7 @@ const tc = THEME.colour;
         actions: { open: 4, overdue: 1, due_week: 2 }, to_file: { total: 6, fleeting: 2, inbox: 4 },
         activity: { notes_changed: 37, meetings: 3 } };
       case '/api/approvals': return { pending: [] };
+      case '/api/board': return { tiles: [], hidden: [], builtin: [], set_up: false, draft: false, offer: false, reading: false };
       case '/api/schedules': return { schedules: TOUR_DEMO.jobs, cap: 8, templates: [],
         tools: [{ id: 'vault', name: 'Knowledge vault' }, { id: 'outlook', name: 'Outlook (Microsoft 365)' }] };
       case '/api/schedule-log': return { log: [] };
@@ -9644,7 +9966,7 @@ const tc = THEME.colour;
     { id: 't.bar', ch: 'topbar', target: () => metricsEl,
       say: 'Along the top are your numbers at a glance. Each one opens information about your productivity.' },
     { id: 't.mission', ch: 'topbar', target: () => tMission.el,
-      say: "Mission control, first on the bar, opens one board of charts: what needs you, today's meetings and priorities along the top, then AI use and cost, your pipeline, money and your team. Point at any box or bar for its number. Anything not connected yet shows a Set up button: press it to connect Xero, your monday boards or Outlook." },
+      say: "Mission control, first on the bar, opens one board of charts. What needs you, today's meetings and your priorities run along the top. Below that is whatever you want to keep an eye on. Press Set up my board, and I'll ask you a few questions, work out your tiles, and help you connect what they need: your accounts, your sales system, your website figures, or a spreadsheet. You can change it whenever you like." },
     { id: 't.tokens', ch: 'topbar', target: () => tTokens.el,
       say: 'Tokens shows you how many tokens your sessions have used. The drop-down menu lets you change the period.' },
     { id: 't.meeting', ch: 'topbar', target: () => tMeeting.el,

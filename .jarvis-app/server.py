@@ -424,6 +424,7 @@ Windows (each opens in the middle of the screen; <...> parts may be empty):
 - ACTION: show | to file. Fleeting notes and Team Inbox items waiting to be filed.
 - ACTION: show | crm | <organisations or contacts> | <words to filter by, or empty>
 - ACTION: show | outlook. Today's meetings and latest email card.
+- ACTION: show | mission control | <set up, or empty>. Their board of charts. "set up" starts the short interview that builds the board around what they want to see at a glance, or changes it.
 - ACTION: show | jobs | <a job's name to open its page, or empty for the list>. Their scheduled jobs: what each does, who does it, how often, how it went last, and its instructions, which they can edit there.
 - ACTION: show | galaxy | <a project, a type of note (meetings, actions, people, projects...) or a note title to fly to, or empty to see the whole galaxy>
 - ACTION: show | deliverables | <the project name, exactly as listed below>. The project's files and folders.
@@ -573,6 +574,7 @@ def _load_beside(name):
 opener = _load_beside("opener")
 todayscreen = _load_beside("todayscreen") if opener else None
 decisions = _load_beside("decisions") if todayscreen else None
+board = _load_beside("board")   # the Mission control interview and its tiles
 
 
 # ---- note index & scoring -------------------------------------------------------------
@@ -1435,8 +1437,9 @@ VAULT_MAX_TURNS = "12"   # a search and a few files; stops a wandering answer
 
 
 def call_claude(model, prompt, system=None, tools=None, mcp_config=None, vault=False, sid=None,
-                on_event=None):
-    """Run `claude -p`. With `tools`, only those (read-only Microsoft 365) tools are available.
+                on_event=None, block=()):
+    """Run `claude -p`. With `tools`, only those (read-only Microsoft 365) tools are available, and
+    `block` names tools of the same connectors that are refused outright.
     With `vault`, it can also read (never write) the vault. Returns (reply text, context usage)."""
     exe = find_claude()
     if not exe:
@@ -1462,7 +1465,7 @@ def call_claude(model, prompt, system=None, tools=None, mcp_config=None, vault=F
         # Microsoft 365 tools this call doesn't use are blocked, so they aren't sent to the model.
         used = {t.split("__")[1] for t in allowed if t.startswith("mcp__")}
         blocked = sorted(c for c in CONNECTORS if c.split("__")[1] not in used) + \
-                  [t for t in M365_ALL if t not in allowed]
+                  [t for t in M365_ALL if t not in allowed] + [t for t in block if t not in allowed]
         # Connectors it doesn't use don't start at all (blocking their tools alone still waited for them).
         denied = [{"serverName": n} for n in sorted(CONNECTOR_NAMES) if connector_id(n) not in used]
         cmd += ["--tools", ",".join(allowed), "--allowedTools", ",".join(allowed),
@@ -1546,7 +1549,7 @@ def call_claude(model, prompt, system=None, tools=None, mcp_config=None, vault=F
                         on_event("delta", d["text"])
                 elif on_event and se.get("type") == "content_block_start":
                     if (se.get("content_block") or {}).get("type") == "tool_use":
-                        on_event("tool", None)
+                        on_event("tool", se["content_block"].get("name"))
                 elif se.get("type") == "message_delta":
                     usage.update({k: v for k, v in (se.get("usage") or {}).items() if v is not None})
                     if (se.get("delta") or {}).get("stop_reason") == "end_turn" and texts.get(msg_id, "").strip():
@@ -1958,7 +1961,7 @@ def window_key(name):
             "diary": "calendar", "schedule": "calendar", "tofile": "tofile", "inbox": "tofile", "project": "deliverables",
             "files": "deliverables", "notes": "projectnotes", "team": "currentwork", "crew": "currentwork",
             "activity": "vaultactivity", "email": "outlook", "map": "galaxy", "job": "jobs", "scheduledjobs": "jobs",
-            "jobslist": "jobs"}.get(key, key)
+            "jobslist": "jobs", "mission": "missioncontrol", "dashboard": "missioncontrol", "board": "missioncontrol"}.get(key, key)
 
 
 def show_window(parts):
@@ -1985,7 +1988,7 @@ def show_window(parts):
                 "search": rest[1]}
     if what == "brief":
         return {"type": "brief"}
-    if what in ("currentwork", "vaultactivity", "tofile", "outlook", "galaxy", "jobs"):
+    if what in ("currentwork", "vaultactivity", "tofile", "outlook", "galaxy", "jobs", "missioncontrol"):
         return {"type": what, "subject": subject}
     return {"type": "error", "message": f"There's no {parts[0] if parts else 'such'} window to show."}
 
@@ -6626,6 +6629,8 @@ if todayscreen:
     todayscreen.start(sys.modules[__name__])
 if decisions:
     decisions.start(sys.modules[__name__])
+if board:
+    board.start(sys.modules[__name__])
 
 
 class GalaxyHandler(http.server.SimpleHTTPRequestHandler):
@@ -6697,6 +6702,8 @@ class GalaxyHandler(http.server.SimpleHTTPRequestHandler):
                 self._json(200, todayscreen.find(q.get("q", "")))
             elif url.path == "/api/decisions" and decisions:
                 self._json(200, decisions.listing())
+            elif url.path == "/api/board" and board:
+                self._json(200, board.status(q.get("refresh") == "1", q.get("read") == "1"))
             elif url.path == "/api/note":
                 self._json(200, read_note(q.get("path", "")))
             elif url.path == "/api/actions":
@@ -6797,7 +6804,7 @@ class GalaxyHandler(http.server.SimpleHTTPRequestHandler):
         if path in ("/api/open", "/api/reveal", "/api/trash", "/api/action", "/api/fleeting", "/api/note-tidy", "/api/models", "/api/projects", "/api/agent-chat",
                     "/api/agent-chat/stop", "/api/jobs/stop", "/api/stop-answer", "/api/approval", "/api/approval/cancel", "/api/approval/decide", "/api/hires/approve", "/api/hires/decline", "/api/setup", "/api/logo",
                     "/api/update", "/api/claude-auth/login", "/api/claude-auth/code", "/api/settings", "/api/tools", "/api/schedules", "/api/brief", "/api/today-screen", "/api/decisions",
-                    "/api/costs", "/api/mission"):
+                    "/api/costs", "/api/mission", "/api/board"):
             if not self._trusted():
                 self._json(403, {"error": "Forbidden."})
                 return
@@ -6859,6 +6866,8 @@ class GalaxyHandler(http.server.SimpleHTTPRequestHandler):
                     self._json(200, save_settings(body))
                 elif path == "/api/costs":
                     self._json(200, save_costs(body))
+                elif path == "/api/board" and board:
+                    self._json(200, board.edit(body))
                 elif path == "/api/mission":
                     self._json(200, save_mission_setup(body))
                 elif path == "/api/claude-auth/login":
