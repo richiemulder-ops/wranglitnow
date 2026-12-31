@@ -44,7 +44,7 @@ it went live, it was paid, it expired). Not being mentioned is not enough.
 Reply with JSON only: {"add": [...], "settled": ["id"]}. Each item in "add":
 {"title": "the thing itself, at most 9 words, plain English, no file names, no action numbers",
  "why": "one short sentence: who is waiting, by when, what it holds up",
- "label": "button text, 1 to 3 words, starting with a verb, such as Choose manager or Ask Ben",
+ "label": "button text, 1 to 3 words, starting with a verb, such as Choose manager or Ask Sam",
  "say": "the message the user would send their assistant to act on it, first person, one sentence; when they must fill in an answer, put it last and end with a colon; no blanks or underscores"}"""
 
 
@@ -205,7 +205,7 @@ def _parts(stem):
     rest = stem[m.end():] if m else stem
     v = re.search(r"[_ ]v(\d+(?:[._]\d+)*)$", rest, re.I)
     title = re.sub(r"[_-]+", " ", rest[:v.start()] if v else rest).strip()
-    title = re.sub(r"^Carbonhalo ", "", re.sub(r"([A-Z]+)([A-Z][a-z]{2,})", r"\1 \2", title)) or stem      # MCHerd
+    title = re.sub(r"^Carbonhalo ", "", re.sub(r"([A-Z]+)([A-Z][a-z]{2,})", r"\1 \2", title)) or stem      # ABCDairy
     title = re.sub(r"\b(Scope|Group)(\d)", r"\1 \2", title)
     title = title[0].upper() + title[1:]
     return day, title, v.group(1).replace("_", ".") if v else ""

@@ -465,7 +465,7 @@ answers and ACTIONs you handle yourself, add one more line before SOURCES: DELEG
 Larry, a clear instruction that keeps everything the user asked for, in their words where you can. \
 When the user names a team member or the team for the work ("have Silas...", "get the team to..."), \
 always delegate, even if you could do it yourself: they chose who does it. A quick lookup they ask \
-of you directly is yours. Larry keeps one running thread with you, so "that", "the same for Jayco" or "carry on" can refer to \
+of you directly is yours. Larry keeps one running thread with you, so "that", "the same for Acme" or "carry on" can refer to \
 earlier work: pass it on as said. If he is already on a job, new work goes straight to him and he \
 picks it up at his next step. Your reply is then your acknowledgement that the matter is in hand, \
 with the two remarks, and SOURCES: none. Questions (what does Wren do, what's in this note, what's on \
@@ -809,7 +809,7 @@ def forget(words):
 
 
 def _remember_label(folder):
-    """~/.remember/c--Users-...-Agents-Jarvis -> Jarvis; ...-copilot-projects-Suttons -> Suttons."""
+    """~/.remember/c--Users-...-Agents-Jarvis -> Jarvis; ...-copilot-projects-Northwind -> Northwind."""
     for key in ("-copilot-projects-", "-Agents-"):
         if key in folder:
             return folder.rsplit(key, 1)[1].replace("-", " ").strip() or folder
@@ -3003,7 +3003,7 @@ _QUOTED_ABS = re.compile(r"""(["'])((?:[A-Za-z]:[\\/]|/[a-zA-Z]/|/(?:Users|home|
 
 
 def _abs_paths(command):
-    """Absolute paths in a command, quoted ones whole (so "C:/Users/.../OneDrive - Carbonhalo/x"
+    """Absolute paths in a command, quoted ones whole (so "C:/Users/.../OneDrive - My Company/x"
     isn't cut short at its first space)."""
     quoted = [m.group(2) for m in _QUOTED_ABS.finditer(command)]
     rest = _QUOTED_ABS.sub(" ", command)
@@ -4247,7 +4247,7 @@ TOOL_VERBS = {"Read": "reading", "Write": "writing", "Edit": "editing", "Glob": 
 
 
 PROJECT_PATH = re.compile(r"copilot[\\/]+projects[\\/]+([^\\/\"'\n]+)", re.I)
-GENERIC_WORDS = {"carbonhalo", "scope", "emissions", "website", "sports", "jarvis", "halo", "founder"}
+GENERIC_WORDS = {"carbonhalo", "website", "jarvis", "halo"}
 
 
 def guess_project(text, paths_only=False):
@@ -5950,20 +5950,6 @@ Write one note at Deliverables/YYYYMMDD_{org}_Weekly_Status_Report_v1.0.md (if t
 Do not send or draft email, edit any existing note, tick off actions or create action notes. A meeting with no action notes goes under "Gaps" at the end; don't file anything.
 
 Finish with the note path, then one line: Weekly status: <n> clients moved, <n> actions closed, <n> overdue."""
-
-REGULATORY_PROMPT = """This is the scheduled weekly regulatory guidance check. Read only, except for the one note below.
-
-1. Baseline. Read the "Standing currency duty" section and open questions in Clara's AGENTS.md, PKM/My Life/Topics/carbon-accounting.md, and the most recent earlier note in copilot/projects/Regulatory Watch/. That is what the vault already records. The window starts at that note's date, or 30 days back if there is none.
-
-2. Pax reads the sources. Ask Pax to check the issuing bodies' own sites for anything new or changed in the window: AASB (AASB S2), ASIC (RG 280, sustainability reporting guidance and releases), Treasury (Group 1/2/3 timing), Clean Energy Regulator (NGER, Safeguard), DCCEEW (NGA Factors, Climate Active), ISSB (IFRS S1/S2), GHG Protocol (Scope 2 and 3 revisions). Pax reads only: no posting, sign-ups or downloads. For each item: title, issuing body, publication date as printed, URL, two-line summary. Drop anything without a source page; mark undated items "date not stated".
-
-3. You sort them first. Compare Pax's items with the baseline and mark each material, minor or no change. Only if something is material, pass those items (not the rest) to Clara to judge which clients they touch. She names a client only where a vault note shows the link, and wikilinks that note.
-
-4. Write copilot/projects/Regulatory Watch/YYYYMMDD_Regulatory_Watch_v1.0.md with: Summary; What changed (each item with its source link); Impact on clients; Suggested actions; Sources checked with nothing new. If nothing material changed, the first line is "No material changes since <date>." Cite a source for every claim. Never state a date, threshold or rule a source page doesn't show; mark anything uncertain "unconfirmed".
-
-5. Don't edit Clara's AGENTS.md, the Topic or any client note: list proposed updates under "Proposed vault updates". No email, no drafts.
-
-Finish with the note path and one line: Regulatory check: <n> material changes (or: no material changes)."""
 
 # CR-013: weekly knowledge capture. {jarvis_activity} is filled by run_schedule (jarvis_activity()),
 # because jobs run in the vault and can't read Halo's data folder without asking.

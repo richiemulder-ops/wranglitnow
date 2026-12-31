@@ -44,7 +44,7 @@ MONTHS = ["january", "february", "march", "april", "may", "june", "july", "augus
 
 
 def _words(text):
-    """Lower-case words, with MCHerd -> mc herd and Scope3 -> scope 3, and spoken variants folded."""
+    """Lower-case words, with ABCDairy -> abc dairy and Stage3 -> stage 3, and spoken variants folded."""
     text = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", text)
     text = re.sub(r"(?<=[a-z])(?=[A-Z])|(?<=\d)(?=[A-Z][a-z])", " ", text)
     text = re.sub(r"(?<=[a-z]{3})(\d)", r" \1", text.lower())
@@ -67,7 +67,7 @@ def _list(vault):
 
 
 def _same(a, b, close=0.88):
-    """The same word, allowing a plural and a slip of the dictation (heard / herd)."""
+    """The same word, allowing a plural and a slip of the dictation (plaice / place)."""
     if a == b or a.rstrip("s") == b.rstrip("s") or {a, b} == {"review", "report"}:
         return True
     return min(len(a), len(b)) >= 4 and a[0] == b[0] and difflib.SequenceMatcher(None, a, b).ratio() >= close

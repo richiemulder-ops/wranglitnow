@@ -5436,7 +5436,7 @@ const tc = THEME.colour;
           <label class="st-choice${p.id === S.personality ? ' on' : ''}"><input type="radio" name="st-pers" value="${p.id}"${p.id === S.personality ? ' checked' : ''}>
             <b>${esc(p.name)}</b><small>${esc(p.note)}</small></label>`).join('')}</div>
         <label class="st-label" for="st-note">Anything else? <small>(optional)</small></label>
-        <textarea id="st-note" maxlength="300" rows="2" placeholder="e.g. Use Australian spelling. Call me Richie.">${esc(S.personalityNote || '')}</textarea>
+        <textarea id="st-note" maxlength="300" rows="2" placeholder="e.g. Use Australian spelling. Call me Sam.">${esc(S.personalityNote || '')}</textarea>
         <div class="st-row"><button type="button" class="st-btn" id="st-note-save">Save</button><span class="st-msg"></span></div>
         <p class="st-note">Applies from your next question.</p>`;
       body.querySelectorAll('input[name=st-pers]').forEach(i => i.onchange = async () => {
@@ -6067,7 +6067,7 @@ const tc = THEME.colour;
       else if (before && before.status === 'running' && j.status !== 'running') {
         // The team's answer comes back through the front desk: shown in the chat card, and announced
         // once, as who finished what. The report itself is on screen: reading its first line out too
-        // ("Richie, the draft is updated…") sounded like a second announcement.
+        // ("Sam, the draft is updated…") sounded like a second announcement.
         const { who, what } = jobDoneBy(j);
         const has = who.includes(' and ') ? 'have' : 'has';
         if (j.status === 'done' && j.report) showAnswer(`${who} ${has} completed · ${j.task}`, j.report, []);
@@ -6730,9 +6730,9 @@ const tc = THEME.colour;
       render: (bar, content) => {
         content.innerHTML = `<form class="newproj" autocomplete="off">
             <label for="np-name">Project name</label>
-            <input id="np-name" maxlength="60" placeholder="e.g. Brisbane Isuzu FY27" required>
+            <input id="np-name" maxlength="60" placeholder="e.g. Northwind Foods FY27" required>
             <label for="np-desc">What it covers</label>
-            <textarea id="np-desc" maxlength="300" placeholder="One line for the Projects index, e.g. AASB S2 climate reporting for Brisbane Isuzu."></textarea>
+            <textarea id="np-desc" maxlength="300" placeholder="One line for the Projects index, e.g. the website rebuild for Northwind Foods."></textarea>
             <div class="what">Creates <code>copilot/projects/&lt;name&gt;/</code> in your knowledge folder with its <code>project.md</code>
               (so Obsidian Copilot sees it), adds a row to <code>Projects.md</code>, and refreshes the galaxy.</div>
             <div class="tools"></div><div class="progress"><i></i></div><div class="msg-line"></div></form>`;
@@ -7959,7 +7959,7 @@ const tc = THEME.colour;
   function planRow(p = {}) {
     const row = document.createElement('div');
     row.className = 'plan';
-    row.innerHTML = '<input class="pn" placeholder="e.g. Claude Max, Richie" aria-label="Plan name" maxlength="60">' +
+    row.innerHTML = '<input class="pn" placeholder="e.g. Claude Max, Sam" aria-label="Plan name" maxlength="60">' +
       '<input class="pm" type="number" min="0" step="0.01" placeholder="per month" aria-label="Monthly cost">' +
       '<button type="button" title="Remove this plan" aria-label="Remove this plan">✕</button>';
     row.querySelector('.pn').value = p.name || '';

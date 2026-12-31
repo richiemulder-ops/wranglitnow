@@ -330,8 +330,8 @@ Notes:
 ---
 action_id: 7                               # integer, sequential, unique across Actions/
 action: Prepare the draft organisational boundary document   # required
-owner: "[[jason-bear]]"                    # wikilink to a CRM Person, or plain string if no note exists
-org: "[[sports-entertainment-network]]"    # wikilink to the CRM Organization
+owner: "[[jane-doe]]"                      # wikilink to a CRM Person, or plain string if no note exists
+org: "[[northwind-foods]]"                 # wikilink to the CRM Organization
 meeting: "[[2026-10-06-northwind-kickoff]]"   # wikilink to the source meeting note
 date_raised: 2026-10-06                    # = the meeting date
 due:                                       # optional - blank when not stated

@@ -135,8 +135,8 @@ PROJECT_QUALIFIERS = re.compile(r"^(fy\d{2,4}|annual)$")
 
 
 def project_key(name):
-    """Core name used to find a project across the vault: 'Allied Pinnacle - Scope 3' -> allied pinnacle,
-    'Autoleague FY27' -> autoleague, 'Siecap Annual' -> siecap."""
+    """Core name used to find a project across the vault: 'Northwind Foods - Stage 2' -> northwind foods,
+    'Bluegum FY27' -> bluegum, 'Acme Annual' -> acme."""
     toks = tokens(name.split(" - ")[0])
     while len(toks) > 1 and PROJECT_QUALIFIERS.match(toks[-1]):
         toks.pop()
@@ -164,7 +164,7 @@ def build_projects(vault, notes):
         pass
     order = list(meta) + [n for n in names if n not in meta]
 
-    # Token views of every note for phrase matching ("auto league" and "autoleague" both match).
+    # Token views of every note for phrase matching ("blue gum" and "bluegum" both match).
     views = []
     for note in notes:
         toks = tokens(note["title"] + " " + FRONTMATTER.sub("", note["text"]))

@@ -1,7 +1,8 @@
 {
-  "version": "2026.12.30.2",
+  "version": "2027.01.01.1",
   "_how": "Every push: bump version, add a new entry at the top of history. 'notes' is for installs older than 2026.11.05.9, whose updater only reads this list; keep it as all history notes. 'tour' lists the tutorial step ids (TOUR_STEPS in viewer/index.html) this release added or changed, for the 'what's new' tour; run check_tour.py before pushing.",
   "notes": [
+    "Tidy-up of the examples: sample names in forms and guides are now clearly made up. Nothing works differently.",
     "Mission control can now be built around you. Halo asks a few questions about what you want to see at a glance, works out your tiles, and helps you connect what they need, such as your accounts, CRM, online store, project board or website figures. About three minutes. If you already use Halo, it offers this once; you can start it any time from Mission control, with Set up my board, or by saying 'set up my Mission control'.",
     "No connector for your system? Point a tile at an Excel or CSV file, or at the folder its exports are saved in, and Halo reads the newest one. Halo adds up every row itself, so totals are exact.",
     "You see your real figures before you save the board, and you can change it in plain words, such as 'add overdue invoices'. Halo only reads your systems, never changes them, and says so when it can't find a figure.",
@@ -141,6 +142,13 @@
     "The welcome screen no longer fails after Jarvis reloads itself."
   ],
   "history": [
+    {
+      "version": "2027.01.01.1",
+      "notes": [
+        "Tidy-up of the examples: sample names in forms and guides are now clearly made up. Nothing works differently."
+      ],
+      "tour": []
+    },
     {
       "version": "2026.12.30.2",
       "notes": [
