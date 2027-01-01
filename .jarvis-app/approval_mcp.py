@@ -88,13 +88,7 @@ for line in sys.stdin:
         reply(msg_id, {"tools": [TOOL]})
     elif method == "tools/call":
         args = (msg.get("params") or {}).get("arguments") or {}
-        if os.environ.get("JARVIS_APPROVE_TEST") == "allow":   # self-test: allow without asking
-            decision = {"behavior": "allow", "updatedInput": args.get("input") or {}}
-            if args.get("tool_name") == "AskUserQuestion":     # self-test: pick each question's first option
-                qs = (args.get("input") or {}).get("questions") or []
-                decision["updatedInput"] = dict(args["input"], answers={q["question"]: q["options"][0]["label"] for q in qs})
-        else:
-            decision = decide(args.get("tool_name", ""), args.get("input") or {}, args.get("tool_use_id", ""))
+        decision = decide(args.get("tool_name", ""), args.get("input") or {}, args.get("tool_use_id", ""))
         reply(msg_id, {"content": [{"type": "text", "text": json.dumps(decision)}]})
     elif method == "ping":
         reply(msg_id, {})

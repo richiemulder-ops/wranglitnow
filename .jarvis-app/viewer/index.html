@@ -3684,7 +3684,8 @@ const tc = THEME.colour;
         // or Enter sends (CR-005). Held while Halo speaks, so it never types his words (CR-002).
         let base = '', held = false;
         const micHold = {
-          hold() { if (!listening) return; held = true; micBtn.classList.add('held'); try { rec.abort(); } catch (_) {} },
+          stop() { if (listening) micBtn.onclick(); },
+          hold() { if (!listening || held) return; held = true; micBtn.classList.add('held'); try { rec.abort(); } catch (_) {} },
           resume() {
             if (!held) return;
             held = false; micBtn.classList.remove('held');
@@ -3710,7 +3711,7 @@ const tc = THEME.colour;
             else try { rec.stop(); } catch (_) {}
             return;
           }
-          if (wantOn) micEl.onclick();
+          soloMic(micHold);
           stopSpeaking();
           rec = rec || new Recognition();
           Object.assign(rec, { lang: navigator.language || 'en-GB', interimResults: true, continuous: true });
@@ -4023,7 +4024,8 @@ const tc = THEME.colour;
         // or Enter sends (CR-005). Held while Halo speaks, so it never types his words (CR-002).
         let base = '', held = false;
         const micHold = {
-          hold() { if (!listening) return; held = true; micBtn.classList.add('held'); try { rec.abort(); } catch (_) {} },
+          stop() { if (listening) micBtn.onclick(); },
+          hold() { if (!listening || held) return; held = true; micBtn.classList.add('held'); try { rec.abort(); } catch (_) {} },
           resume() {
             if (!held) return;
             held = false; micBtn.classList.remove('held');
@@ -4049,7 +4051,7 @@ const tc = THEME.colour;
             else try { rec.stop(); } catch (_) {}
             return;
           }
-          if (wantOn) micEl.onclick();
+          soloMic(micHold);
           stopSpeaking();
           rec = rec || new Recognition();
           Object.assign(rec, { lang: navigator.language || 'en-GB', interimResults: true, continuous: true });
@@ -5039,8 +5041,10 @@ const tc = THEME.colour;
     return data;
   }
 
+  const HANDED = "Here are my answers to the team's questions.";
   async function ask(question) {
     if (!question || askEl.classList.contains('busy')) return;
+    const going = question.includes(HANDED) ? dGoing : [];      // the answers this message carries
     askEl.classList.add('busy'); sendEl.disabled = true; refreshStop();
     stopSpeaking();
     setStatus('thinking', 'thinking…');
@@ -5053,6 +5057,7 @@ const tc = THEME.colour;
         onSpeak: line => speak(line),
       });
       if (mentioned.length) { chatAttached = chatAttached.filter(n => !mentioned.includes(n)); paintAttached(); }
+      if (going.length) dPost({ op: 'handed', items: going }).then(() => { loadDecisions(); loadToday(); }).catch(() => {});   // sent: now they can leave Today
       const used = (data.nodes || []).filter(i => Number.isInteger(i) && nodes[i]);
       showAnswer(question, data.answer, used);
       proveAnswer(used);
@@ -5750,10 +5755,11 @@ const tc = THEME.colour;
     else if (statusEl.classList.contains('listening') || /sending/.test(statusEl.textContent)) setStatus('');
     return false;
   }
+  // Only one mic listens at a time: turning one on pauses the others (each { hold, resume } also has stop).
+  function soloMic(me) { [...micHolds].forEach(h => { if (h !== me && h.stop) try { h.stop(); } catch (_) {} }); }
   function holdMics() {
     clearTimeout(releaseTimer);
-    if (micsHeld) return;
-    micsHeld = true;
+    micsHeld = true;                 // every time: a mic turned on since the last hold needs holding too
     micHolds.forEach(h => { try { h.hold(); } catch (_) {} });
   }
   function releaseMics() {
@@ -5796,7 +5802,7 @@ const tc = THEME.colour;
     // within ten seconds.
     const now = Date.now();
     try { const o = JSON.parse(localStorage.getItem('jarvis-last-said') || 'null'); if (o) lastSaid = o; } catch (_) {}
-    if (lastSaid.text === text && now - lastSaid.at < 10000) return;
+    if (!opts.again && lastSaid.text === text && now - lastSaid.at < 10000) return;
     lastSaid = { text, at: now };
     try { localStorage.setItem('jarvis-last-said', JSON.stringify(lastSaid)); } catch (_) {}
     if (opts.replace) stopSpeaking();
@@ -5897,7 +5903,8 @@ const tc = THEME.colour;
     };
     // Held while Halo speaks: stop listening, keep the words; resume picks up from the box.
     const mainHold = {
-      hold() { if (!wantOn) return; heldForSpeech = true; micEl.classList.add('held'); try { rec.abort(); } catch (_) {} },
+      stop() { if (wantOn) micEl.onclick(); },
+      hold() { if (!wantOn || heldForSpeech) return; heldForSpeech = true; micEl.classList.add('held'); try { rec.abort(); } catch (_) {} },
       resume() {
         if (!heldForSpeech) return;
         heldForSpeech = false; micEl.classList.remove('held');
@@ -5971,7 +5978,7 @@ const tc = THEME.colour;
       turn++;
       wantOn = true; heldForSpeech = false; session = ''; recError = null;
       kept = qEl.value.trim();                   // carry on from whatever is in the box
-      micHolds.add(mainHold);
+      soloMic(mainHold); micHolds.add(mainHold);
       try { rec.start(); } catch (_) { /* already starting */ }
     };
   }
@@ -7743,7 +7750,7 @@ const tc = THEME.colour;
       else if (pts.length) inner += mcBars(pts.slice(0, 6).map(p => [p.label, p.value, bVal(p.value, u, cur), p.value < 0 ? 'var(--late)' : colour]), 96, 14);
       else if (past.length > 2) inner += bLine(past, (nums.find(n => n.unit !== 'text') || {}).unit, cur, colour, t.title + ' each day');
       const when = d.as_of || (t.at ? agoSay(Date.now() / 1000 - t.at) : '');
-      inner += t.problem ? `<div class="old bad" title="${esc(t.problem)}">Couldn't update: ${esc(t.problem)}</div>` : t.reading ? '<div class="old">Updating…</div>' : when ? `<div class="old">${esc(when)}</div>` : '';
+      inner += t.problem ? `<div class="old bad" title="${esc(t.problem)}">Couldn't update: ${esc(t.problem)}</div>` : t.partial ? `<div class="old bad" title="${esc(t.partial)}">May be incomplete: ${esc(t.partial)}</div>` : t.reading ? '<div class="old">Updating…</div>' : when ? `<div class="old">${esc(when)}</div>` : '';
     } else inner = t.reading ? `<div class="wait">Reading ${esc(t.source)}… up to a minute.</div>` : t.problem
       ? `<div class="empty" style="margin-bottom:8px">${esc(t.problem)}</div>${head ? '' : '<div><button type="button" class="tbtn" data-open="board" style="padding:5px 14px">Set up</button></div>'}`
       : `<div class="empty">${esc(t.why || 'Not read yet.')}</div>`;
@@ -10448,7 +10455,8 @@ const tc = THEME.colour;
       try {
         const d = await api('/api/today-screen'), sig = JSON.stringify({ ...d, now: 0 }) + new Date().toDateString();
         tData = d;
-        if (sig !== tSig && !tMoving) { tSig = sig; paintToday(); }
+        const list = JSON.stringify(d.needs.map(x => x.id));
+        if (sig !== tSig && !(tMoving && list === tNeeds)) { tSig = sig; tNeeds = list; repaintToday(); }
       } catch (err) {
         if (!tData) {   // a Halo that hasn't been restarted since the update: the galaxy, as before
           if (/not found|unknown|404/i.test(err.message)) { tOldServer = true; return setToday(false, false); }
@@ -10461,6 +10469,14 @@ const tc = THEME.colour;
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && isSlim()) loadToday(); });
 
+  // New approvals show while a date is being picked; the date chosen so far stays.
+  let tNeeds = '';
+  function repaintToday() {
+    const box = () => tList('t-needs').querySelector('input[type=date]'), was = tMoving && box(), date = was && was.value, on = was && document.activeElement === was;
+    if (tMoving && !tData.needs.some(x => x.id === tMoving)) tMoving = null;
+    paintToday();
+    if (date && box()) { box().value = date; if (on) box().focus(); }
+  }
   function paintToday() {
     const d = tData, esc = escapeHtml, now = new Date();
     if (!d) return;
@@ -10470,21 +10486,22 @@ const tc = THEME.colour;
     document.querySelector('#tnav [data-n=today] span').textContent = n || '';
     tTile.set(n ? `${n} <small>need you</small>` : 'All clear', 'Reports, documents and jobs');
     tEl('t-needs').querySelector('small').textContent = d.reading ? 'reading the latest reports…' : '';
-    const need = (x, i) => {
+    const need = x => {
       const src = `<span class="src">${esc(x.from)}${x.kind === 'report' && x.at ? ', ' + tDay(x.at).replace(/^(Today|Yesterday)$/, s => s.toLowerCase()) : ''}</span>`;
-      const btn = (act, label, go) => `<button type="button" class="tb${go ? ' go' : ''}" data-act="${act}" data-i="${i}">${esc(label)}</button>`;
+      const btn = (act, label, go) => `<button type="button" class="tb${go ? ' go' : ''}" data-act="${act}" data-id="${esc(x.id)}">${esc(label)}</button>`;
       if (x.kind === 'approval') return `<div class="tneed"><h3>${esc(x.title)}</h3><p>${esc(x.why)}</p><div class="r">${btn('chat', 'Answer', 1)}${src}</div></div>`;
       if (x.kind === 'action') return `<div class="tneed"><h3>${esc(x.title)}</h3><p>${x.late ? `<span class="tlate">${x.late} day${x.late === 1 ? '' : 's'} late</span>, due ${tDay(x.due)}` : 'Due today'}` +
         `${x.org ? '. ' + esc(orgName(x.org)) : ''}</p><div class="r">` + (tMoving === x.id
           ? `<input type="date" aria-label="New due date" value="${dayISO(new Date(Date.now() + 7 * 864e5))}">${btn('setdate', 'Set date', 1)}${btn('keep', 'Cancel')}`
           : btn('start', 'Start it', 1) + btn('move', 'Move the date') + btn('doc', 'Open') + btn('done', 'Done')) + src + '</div></div>';
+      if (x.answered) return `<div class="tneed"><h3>${esc(x.title)}</h3><p>You said: ${esc(x.answered)}. Not sent to the team yet.</p><div class="r">${btn('send', 'Send to the team', 1)}${btn('clear', 'Done')}${src}</div></div>`;
       return `<div class="tneed"><h3>${esc(x.title)}</h3><p>${esc(x.why)}</p><div class="r">${btn('say', x.label, 1)}${btn('report', 'Read report')}${btn('clear', 'Done')}${src}</div></div>`;
     };
     const settled = d.settled || [];
     tList('t-needs').innerHTML =
       (tUndo ? `<div class="tneed quiet">Done: ${esc(tUndo.title)} <button type="button" class="tlink" data-act="undo">Undo</button></div>` : '') +
       d.needs.map(need).join('') + (n || tUndo ? '' : `<div class="tneed"><h3>Nothing needs you</h3><p>Questions from the team's reports, due actions and approvals land here.</p></div>`) +
-      settled.map((x, i) => `<div class="tneed quiet">Looks settled, says ${esc(x.settled.by)}: ${esc(x.title)} <button type="button" class="tlink" data-act="unsettle" data-i="${i}">Put it back</button></div>`).join('');
+      settled.map(x => `<div class="tneed quiet">Looks settled, says ${esc(x.settled.by)}: ${esc(x.title)} <button type="button" class="tlink" data-act="unsettle" data-id="${esc(x.id)}">Put it back</button></div>`).join('');
     const file = (f, i, list) => `<div class="tfile"><button type="button" class="o" data-i="${i}" title="${esc(f.path)}"><span class="tx">${esc(f.ext)}</span>` +
       `<span class="n"><b>${esc(f.name || f.title)}</b><small>${esc(tDay(f.date))}${f.version ? ', v' + esc(f.version) : ''}${list === 'recent' ? ', ' + esc(f.folder) : ''}</small></span></button>` +
       (/^(MD|HTML)$/.test(f.ext) ? `<button type="button" class="tlink" data-read="${i}">Read here</button>` : `<button type="button" class="tlink" data-folder="${i}">Folder</button>`) + '</div>';
@@ -10499,27 +10516,30 @@ const tc = THEME.colour;
     const shortJob = n => { const s = n.replace(/^(Daily|Weekly|Friday|Jarvis weekly) (?!brief)/, ''); return s[0].toUpperCase() + s.slice(1); };
     const SAY = { done: ['Done', 'ok'], working: ['Working', 'now'], queued: ['Starting soon', 'now'], later: ['Later', 'wait'], missed: ['Missed', 'tlate'], failed: ['Failed', 'tlate'],
       skipped: ['Skipped', 'tlate'], interrupted: ['Cut off', 'tlate'], stopped: ['Stopped', 'tlate'] };
-    tList('truns').innerHTML = d.runs.map((r, i) => {
+    tList('truns').innerHTML = d.runs.map(r => {
       const [say, cls] = SAY[r.status] || [r.status, 'wait'];
-      return `<div class="trun"><time>${r.status === 'missed' ? '' : tClock(r.at)}</time><button type="button" class="j" data-i="${i}" title="${esc(r.note ? r.name + ": " + r.note : r.name)}">${esc(shortJob(r.name))}</button>` +
-        `<span><span class="${cls}">${esc(say)}</span>${r.again ? ` <button type="button" class="tlink" data-run="${i}">Run now</button>` : ''}</span></div>`;
+      return `<div class="trun"><time>${r.status === 'missed' ? '' : tClock(r.at)}</time><button type="button" class="j" data-id="${esc(r.id)}" title="${esc(r.note ? r.name + ": " + r.note : r.name)}">${esc(shortJob(r.name))}</button>` +
+        `<span><span class="${cls}">${esc(say)}</span>${r.again ? ` <button type="button" class="tlink" data-run="${esc(r.id)}">Run now</button>` : ''}</span></div>`;
     }).join('') || '<div class="tneed quiet">No jobs due today.</div>';
     if (isToday()) document.body.style.setProperty('--truns-h', tEl('truns').offsetHeight + 'px');
     paintLine();
   }
   tList('truns').onclick = async e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (!b.dataset.run) return showJobNamed(tData.runs[+b.dataset.i].name);
-    const r = tData.runs[+b.dataset.run]; b.disabled = true;
+    const r = tData.runs.find(r => r.id === (b.dataset.run || b.dataset.id)); if (!r) return loadToday();
+    if (!b.dataset.run) return showJobNamed(r.name);
+    b.disabled = true;
     try { jobsChanged(await api('/api/schedules', { op: 'run', id: r.id })); setStatus('thinking', `running ${r.name}`, 4000); } catch (err) { tFail(err); }
     setTimeout(loadToday, 1500);
   };
   tList('t-needs').onclick = async e => {
     const b = e.target.closest('button[data-act]'); if (!b) return;
-    const act = b.dataset.act, x = act === 'unsettle' ? tData.settled[+b.dataset.i] : tData.needs[+b.dataset.i];
+    const act = b.dataset.act, x = (act === 'unsettle' ? tData.settled || [] : tData.needs).find(n => n.id === b.dataset.id);   // by id: the list may have changed since it was drawn
     const redo = () => { tSig = ''; return loadToday(); };
+    if (!x && act !== 'undo') { tMoving = null; setStatus('thinking', 'that one has just gone from the list', 3500); return redo(); }
     try {
       if (act === 'say') fillChat(x.say);
+      else if (act === 'send') sendAnswers();
       else if (act === 'start') fillChat(`Get the team started on this action: ${x.title} (${x.from}).`);
       else if (act === 'chat') showTeamChat(x.agent, x.chat);
       else if (act === 'doc') openDoc(x.path, false);
@@ -10536,7 +10556,7 @@ const tc = THEME.colour;
       else if (act === 'clear' || act === 'done') {
         await tPost(act === 'clear' ? { op: 'clear', id: x.id } : { op: 'done', path: x.path, done: true });
         tUndo = x; await redo();
-        setTimeout(() => { if (tUndo === x) { tUndo = null; tMoving || paintToday(); } }, 10000);
+        setTimeout(() => { if (tUndo === x) { tUndo = null; repaintToday(); } }, 10000);
         refreshMetrics();
       }
       else if (act === 'undo') {
@@ -10585,14 +10605,14 @@ const tc = THEME.colour;
   // pause `said(phrase)` is told. It can return true to take the phrase out again (a spoken command).
   // `keep` listens on after a pause. Held while Halo speaks; the chat's own mic is paused first.
   const MIC_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>';
-  function dictation(input, btn, { said, keep = false, heard = () => {}, off = () => {} }) {
+  function dictation(input, btn, { said, keep = false, heard = () => {}, off = () => {}, out = () => {} }) {
     btn.innerHTML = MIC_SVG;
     if (!Recognition) { btn.hidden = true; return { get on() { return false; }, start() {}, stop() {} }; }
     let r = null, want = false, held = false, kept = '', text = '', err = null, run = 0, turnNo = 0;   // run: one session; turnNo: from mic on to mic off
     const join = (a, b) => [a, b].map(s => s.trim()).filter(Boolean).join(' ');
     const put = v => { input.value = v; heard(); };
     const look = () => { btn.classList.toggle('on', want); btn.classList.toggle('held', want && held); btn.setAttribute('aria-pressed', String(want)); btn.title = want ? 'Stop listening' : 'Say it'; };
-    const hold = { hold() { if (!want || held) return; held = true; look(); if (r) try { r.abort(); } catch (_) {} },
+    const hold = { stop() { if (want) { stop(); out(); } }, hold() { if (!want || held) return; held = true; look(); if (r) try { r.abort(); } catch (_) {} },
       resume() { if (!held) return; held = false; look(); if (want) listen(); } };
     function listen() {
       const mine = ++run; let failed = false;
@@ -10616,7 +10636,7 @@ const tc = THEME.colour;
     function start() {
       if (want) return;
       unlockSpeech(); stopSpeaking();
-      if (wantOn) micEl.onclick();          // one microphone at a time
+      soloMic(hold);                        // one microphone at a time
       want = true; held = false; turnNo++; micHolds.add(hold); look(); listen();
     }
     function stop() { if (!want) return; want = held = false; run++; turnNo++; micHolds.delete(hold); look(); if (r) try { r.abort(); } catch (_) {} off(); }
@@ -10642,6 +10662,20 @@ const tc = THEME.colour;
     loadDecisions();
   }
   function quiet() { dHands = false; if (dVoice) dVoice.stop(); }
+  function handsOff() { quiet(); const c = dMain.querySelector('.hand input'); if (c) c.checked = false; }
+  // Is the question what you're looking at? Anything over it (the office, Mission control, a window) means no,
+  // and then neither a key nor a spoken word may answer it.
+  function dSeen() {
+    if (!deciding() || document.hidden) return false;
+    const clear = el => {
+      const r = el.getBoundingClientRect(), x = (Math.max(r.left, 0) + Math.min(r.right, innerWidth)) / 2, y = (Math.max(r.top, 0) + Math.min(r.bottom, innerHeight)) / 2;
+      if (r.bottom <= 0 || r.top >= innerHeight || !r.width) return true;     // scrolled away, not covered
+      const top = document.elementFromPoint(x, y); return !top || dEl.contains(top);
+    };
+    return [dMain, ...dMain.querySelectorAll('h1, textarea')].every(clear);
+  }
+  setInterval(() => { if (dVoice && dVoice.on && !dSeen()) handsOff(); }, 500);
+  const dDrafts = {};       // what's typed and not saved, by question: a redraw keeps it
   const dPost = body => api('/api/decisions', body);
   async function loadDecisions() {
     clearTimeout(dTimer);
@@ -10664,6 +10698,7 @@ const tc = THEME.colour;
     return (list.find(i => !i.answer) || {}).id || null;
   }
   function paintDecide() {
+    const old = dMain.querySelector('textarea[data-id]'); if (old) dDrafts[old.dataset.id] = old.value;
     const esc = escapeHtml, s = dSet;
     if (dVoice && (!s || !dItem())) quiet();
     if (!s) return paintSets();
@@ -10672,13 +10707,13 @@ const tc = THEME.colour;
       `<div class="tdec">${esc(x.title)}<small><b>${HOW[x.answer.how]}</b>${x.answer.note ? ': ' + esc(x.answer.note) : ''} <button type="button" class="tlink" data-d="undo" data-id="${x.id}">Undo</button></small></div>`).join('') || '') +
       (s.before || []).map(x => `<div class="tdec">${esc(x.title)}<small>Already in the document: ${esc(x.decision)}</small></div>`).join('') + (n - left || (s.before || []).length ? '' : '<div class="tneed quiet">Nothing yet.</div>') + '</div>';
     const head = `<h2>${esc(s.title || '')} <small>${s.status === 'reading' ? '' : left ? `${n - left} of ${n} decided` : ''}</small><button type="button" class="tlink" data-d="all">All reviews</button></h2>` +
-      `<div class="prog"><i style="width:${n ? (n - left) / n * 100 : 0}%"></i></div>`;
+      `<div class="prog"><i style="width:${n ? (n - left) / n * 100 : 0}%"></i></div>` + (s.cut ? `<div class="tneed quiet"><span class="tlate">Not the whole document.</span> ${esc(s.cut)}</div>` : '');
     if (s.status === 'reading') { dMain.innerHTML = head + '<div class="q"><h1>Reading the document…</h1><p>Finding what still needs a decision. It takes about 20 seconds.</p></div>'; return; }
     if (s.status === 'failed') { dMain.innerHTML = head + `<div class="q"><h1>${esc(s.error || 'That did not work.')}</h1><div class="r">${s.source ? '<button type="button" class="tb go" data-d="again">Try again</button> ' : ''}<button type="button" class="tb" data-d="remove">Remove</button></div></div>`; return; }
     if (!i) {
       const c = k => s.items.filter(x => x.answer && x.answer.how === k).length;
-      dMain.innerHTML = head + `<div class="q"><h1>${n ? 'All decided' : 'Nothing left to decide'}</h1><p>${[['approve', 'approved'], ['condition', 'with a condition'], ['answer', 'answered'], ['flag', 'flagged']].filter(([k]) => c(k)).map(([k, l]) => c(k) + ' ' + l).join(', ')}.` +
-        `${s.today ? ' Flagged ones stay on Today.' : ''}</p><div class="r" style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="tb go" data-d="hand">Hand to the team</button>${s.record ? '<button type="button" class="tb" data-d="record">Open the record</button>' : ''}</div></div>`;
+      dMain.innerHTML = head + `<div class="q"><h1>${!n ? 'Nothing left to decide' : s.cut ? 'All decided, for the part Halo read' : 'All decided'}</h1><p>${[['approve', 'approved'], ['condition', 'with a condition'], ['answer', 'answered'], ['flag', 'flagged']].filter(([k]) => c(k)).map(([k, l]) => c(k) + ' ' + l).join(', ')}.` +
+        `${s.today ? ' Flagged ones stay on Today.' : ''}</p><div class="r" style="display:flex;gap:8px;flex-wrap:wrap">${!s.today || s.items.some(x => x.answer && x.answer.sent === null && x.answer.how !== 'flag') ? '<button type="button" class="tb go" data-d="hand">Hand to the team</button>' : ''}${s.record ? '<button type="button" class="tb" data-d="record">Open the record</button>' : ''}</div></div>`;
       return;
     }
     const pos = s.items.indexOf(i) + 1, ask = i.kind === 'answer', pick = i.kind === 'choose';
@@ -10689,38 +10724,39 @@ const tc = THEME.colour;
       `<button type="button" class="tb" data-d="flag">${s.today ? 'Leave for now' : 'Flag it'}<kbd>F</kbd></button><button type="button" class="tb" data-d="skip">Skip<kbd>S</kbd></button>` +
       `<button type="button" class="tb" data-d="talk">Talk it through<kbd>T</kbd></button><label class="hand"><input type="checkbox" ${dHands ? 'checked' : ''}> Hands-free</label></div>` +
       `<div class="say"><textarea rows="1" aria-label="Your answer" placeholder="${ask || pick ? 'Or say or type your answer' : 'Add a condition, said or typed'}"></textarea><button type="button" class="tmic" aria-label="Say it"></button><button type="button" class="tb" data-d="save">Save</button></div></div>`;
-    const box = dMain.querySelector('textarea');
+    const box = dMain.querySelector('textarea'); box.dataset.id = i.id; box.value = dDrafts[i.id] || '';
     const fit = () => { box.style.height = '40px'; box.style.height = Math.min(120, box.scrollHeight + 2) + 'px'; };
     box.oninput = fit;
     box.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); decide('save'); } else if (e.key === 'Escape') { e.stopPropagation(); box.blur(); } };
     const wasOn = dVoice && dVoice.on;      // the mic you tapped stays on for the next question
     if (dVoice) dVoice.stop();
-    dVoice = dictation(box, dMain.querySelector('.tmic'), { keep: true, heard: fit, said: spoken, off: () => {} });
+    dVoice = dictation(box, dMain.querySelector('.tmic'), { keep: true, heard: fit, said: spoken, out: handsOff }); fit();
     dMain.querySelector('.hand input').onchange = e => { dHands = e.target.checked; if (dHands) readOut(); else dVoice.stop(); };
     if (dHands) readOut(); else if (wasOn) dVoice.start();
   }
-  function readOut() {      // Halo reads the question, then listens
+  function readOut(again) {      // Halo reads the question, then listens
     const i = dItem(); if (!i) return;
     dVoice.start();
-    speak(`${i.title}${/[?.!]$/.test(i.title) ? '' : '.'} ${i.recommend ? 'I suggest: ' + i.recommend : i.detail.join(' ')}` + (i.kind === 'choose' ? ' Your options are: ' + i.options.join(', or ') + '.' : ''), 8, { replace: true });
+    speak(`${i.title}${/[?.!]$/.test(i.title) ? '' : '.'} ${i.recommend ? 'I suggest: ' + i.recommend : i.detail.join(' ')}` + (i.kind === 'choose' ? ' Your options are: ' + i.options.join(', or ') + '.' : ''), 8, { replace: true, again });
   }
   // What was said: a short command does it; anything longer stays in the box as the condition or answer.
   function spoken(phrase) {
     const t = phrase.toLowerCase().replace(/[^a-z0-9' ]/g, ' ').replace(/\s+/g, ' ').trim(), i = dItem(), has = dMain.querySelector('textarea').value.trim() !== phrase.trim();
     const is = re => re.test(t);
     if (!i) return true;
+    if (!dSeen()) { handsOff(); return true; }     // something is over the question
     if (is(/^(undo|undo that|go back)$/)) { const last = [...dSet.items].filter(x => x.answer).sort((a, b) => b.answer.at - a.answer.at)[0]; if (last) decide('undo', last.id); return true; }
     if (is(/^(stop|stop listening|that's enough)$/)) { quiet(); const c = dMain.querySelector('.hand input'); if (c) c.checked = false; return true; }
-    if (is(/^(repeat|repeat that|say that again|read (it|that) again|give me (that|the rule|it) again)$/)) { readOut(); return true; }
+    if (is(/^(repeat|repeat that|say that again|read (it|that) again|give me (that|the rule|it) again)$/)) { readOut(true); return true; }
     if (has && is(/^(save|save it|save that|that's it|done)$/)) { setTimeout(() => decide('save')); return true; }
     if (!has) {
       if (is(/^(skip|skip it|skip that|next|next one|move on)$/)) { decide('skip'); return true; }
-      if (is(/^(flag|flag it|flag that|park it|leave it|leave it for now|not now)$/)) { decide('flag'); return true; }
+      if (is(/^(flag|flag it|flag that|park it|leave it|leave it for now|not now)$/)) { decide('flag', 'said'); return true; }
       if (i.kind === 'choose') {
         const w = { one: 0, 1: 0, first: 0, two: 1, 2: 1, second: 1, three: 2, 3: 2, third: 2, four: 3, 4: 3, fourth: 3 }, m = /^(?:option |number |the )?(one|two|three|four|first|second|third|fourth|[1-4])(?: one| option)?$/.exec(t);
         const k = m ? w[m[1]] : i.options.findIndex(o => o.toLowerCase().replace(/[^a-z0-9 ]/g, '') === t.replace(/'/g, ''));
         if (k >= 0 && i.options[k]) { decide('opt', k); return true; }
-      } else if (i.kind === 'approve' && is(/^((yes|yep|yeah|ok|okay|sure)( |$))*(i'm |i am |i )?(approve|approved|approve (it|that)|agree|agreed|agree with that|correct|that's correct|(ok|okay|happy) with that|go with that|go ahead|that's fine|sounds good|please)?$/)) { decide('approve'); return true; }
+      } else if (i.kind === 'approve' && is(/^((yes|yep|yeah|ok|okay|sure)( |$))*(i'm |i am |i )?(approve|approved|approve (it|that)|agree|agreed|agree with that|correct|that's correct|(ok|okay|happy) with that|go with that|go ahead|that's fine|sounds good|please)?$/)) { decide('approve', 'said'); return true; }
     }
     setStatus('listening', 'say “save” to keep it, or carry on', 6000);
     return false;
@@ -10741,10 +10777,11 @@ const tc = THEME.colour;
       else if (what === 'again') { const r = await dPost({ op: 'start', path: s.source }); dSet = { id: r.id }; }
       else if (what === 'undo') { await dPost({ op: 'undo', set: s.id, item: arg }); dAt = arg; }
       else {
-        const note = what === 'opt' ? i.options[arg] : box ? box.value.trim() : '';
-        const how = what === 'opt' ? 'answer' : what === 'save' ? (i.kind === 'approve' ? 'condition' : 'answer') : what;
+        const note = what === 'opt' ? i.options[arg] : box && arg !== 'said' ? box.value.trim() : '';     // said: the box holds the command itself
+        const how = what === 'opt' ? 'answer' : what === 'save' || (what === 'approve' && note) ? (i.kind === 'approve' ? 'condition' : 'answer') : what;
         if (what === 'save' && !note) { box.focus(); return setStatus('error', 'say or type it first', 2500); }
-        await dPost({ op: 'answer', set: s.id, item: i.id, how, note: what === 'approve' ? '' : note });
+        await dPost({ op: 'answer', set: s.id, item: i.id, how, note });
+        if (box) box.value = ''; delete dDrafts[i.id];
         setStatus('done', HOW[how].toLowerCase(), 1800);
         dAt = nextOpen();
       }
@@ -10752,11 +10789,20 @@ const tc = THEME.colour;
       if (s && s.today) loadToday();
     } catch (err) { tFail(err); } finally { dBusy = false; }
   }
+  let dGoing = [];          // what's in the message waiting in the chat box: only these leave Today when it's sent
   function handOver() {
     const s = dSet;
-    if (!s.today) return fillChat(`Apply my decisions in "${s.record}" to "${s.source}". Save it as a new version, leave anything I flagged as it is, and tell me what changed.`);
-    const rows = s.items.filter(i => i.answer && i.answer.how !== 'flag').map((i, k) => `${k + 1}. ${i.title}: ${i.say.trim().replace(/:$/, i.answer.note ? ':' : '.')}${i.answer.note ? ` ${i.answer.how === 'condition' ? 'Condition: ' : ''}${i.answer.note}` : ''}`);
-    fillChat(rows.length ? `Here are my answers to the team's questions. Act on each one.\n${rows.join('\n')}` : 'Leave the team questions I flagged for now.');
+    if (s.today) return sendAnswers();
+    fillChat(`Apply my decisions in "${s.record}" to "${s.source}". Save it as a new version, leave anything I flagged as it is, and tell me what changed.`);
+  }
+  // Every answer to Today's questions that hasn't gone yet, as one message in the chat box.
+  async function sendAnswers() {
+    try { dSets = (await api('/api/decisions')).sets; } catch (err) { return tFail(err); }
+    const items = dSets.flatMap(s => s.items).filter(i => i.need && i.answer && i.answer.how !== 'flag' && i.answer.sent === null);
+    if (!items.length) return setStatus('thinking', "there's nothing waiting to go to the team", 3500);
+    dGoing = items.map(i => ({ id: i.id, at: i.answer.at }));
+    if (qEl.value === tFilled) qEl.value = '';
+    fillChat(`${HANDED} Act on each one.\n` + items.map((i, k) => `${k + 1}. ${i.title}: ${i.say.trim().replace(/:$/, i.answer.note ? ':' : '.')}${i.answer.note ? ` ${i.answer.how === 'condition' ? 'Condition: ' : ''}${i.answer.note}` : ''}`).join('\n'));
   }
   function paintSets() {
     const esc = escapeHtml, asks = tData ? tData.needs.filter(x => x.kind === 'report').length : 0;
@@ -10788,6 +10834,7 @@ const tc = THEME.colour;
     if (!deciding() || !quickEl.hidden || e.ctrlKey || e.metaKey || e.altKey || e.repeat || !dItem() || workEl.classList.contains('open') || crewOpen || msOpen) return;
     if (e.target.closest && e.target.closest('input:not([type=checkbox]), textarea, select, [contenteditable]')) return;
     const i = dItem(), k = e.key.toLowerCase();
+    if (!dSeen()) return;
     const what = { y: i.kind === 'approve' ? 'approve' : '', f: 'flag', s: 'skip', t: 'talk' }[k];
     if (what) decide(what); else if (i.kind === 'choose' && i.options[+k - 1]) decide('opt', +k - 1);
     else if (k === 'c') dMain.querySelector('textarea').focus(); else return;

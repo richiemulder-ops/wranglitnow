@@ -11,6 +11,7 @@ import base64
 import functools
 import http.cookies
 import http.server
+import itertools
 import json
 import math
 import os
@@ -18,15 +19,18 @@ import re
 import secrets
 import shlex
 import hashlib
+import tarfile
 import tempfile
 import shutil
 import subprocess
 import sys
 import threading
 import datetime
+import fnmatch
 import glob
 import time
 import uuid
+import zipfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -2697,12 +2701,20 @@ def vault_file_work(command):
         else:
             return False
         paths = [a for a in args if not a.startswith("-")]
-        if not paths:
+        if not paths or any(re.match(r"^(-\w*t|--target-directory.*)$", a) for a in args):
             return False
         for i, a in enumerate(paths):
-            rel = _vault_path(a)
+            if re.search(r"^~|[${]", a):    # filled in by the shell, so it can point anywhere
+                a = None if "{" in a else _place(a, _norm_path(VAULT))
+            rel = _vault_path(a) if a else None
             if rel is None or rel.split("/")[0] in PROTECTED_DIRS:
                 return False
+            if _is_rules(_norm_path(os.path.join(VAULT, rel))) or os.path.basename(rel).lower() in _RULE_FILES:
+                return False
+            full = os.path.join(VAULT, a)
+            if any(_is_rules(_norm_path(p)) or _rules_in(p) for p in
+                   ([full] if not re.search(r"[*?\[]", a) else itertools.islice(glob.iglob(full), 500))):
+                return False        # a wildcard or a folder that takes one of those files with it
             # Removing or moving away a whole top-level folder (PKM, Team, ...) is still asked.
             removing = name in ("rm", "rmdir") or (name == "mv" and i < len(paths) - 1)
             if removing and "/" not in rel:
@@ -2853,11 +2865,15 @@ def scratch_write_ok(tool, inp):
 # computer never ask. A fast model looks only at the rare command the rules can't place.
 _HOME = os.path.expanduser("~")
 SAFE_WRITE_ROOTS = [VAULT, tempfile.gettempdir(), "C:/tmp", "C:/temp", "C:/Windows/Temp",
-                    os.path.join(_HOME, ".claude")]
+                    os.path.join(_HOME, ".claude")] + ([] if os.name == "nt" else ["/tmp"])
+# git, with any options before the verb
+_GIT = r"""\bgit(?:\s+(?:-[Cc]\s+(?:"[^"]*"|'[^']*'|\S+)|--[\w-]+(?:=\S+)?))*\s+"""
 NEEDS_YOU_ALWAYS = re.compile(
-    r"\bgit\s+(push|reset\s+--hard|clean\s+-\w*f\w*|filter-branch|remote\s+(add|set-url|remove))\b|"
+    r"\bclaude(\.exe|\.cmd)?\s+(mcp\s+(?!list|get)\w|config\b|plugins?\b|-p\b|--print\b)|--dangerously-skip-permissions|"
+    r"\b(curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b[^\n;&]*\|\s*(sudo\s+)?(bash|sh|zsh|iex|invoke-expression)\b|" +
+    _GIT + r"(push|reset\s+--hard|clean\s+-\w*f\w*|filter-branch|remote\s+(add|set-url|remove))\b|"
     r"\bgit\s+(checkout|restore)\s+(--\s|\.\s*$|\.\s*[;&|])|"
-    r"\b(npm|pnpm|yarn)\s+(publish|i|install|add|uninstall|remove)\b|\bnpx\b|\bgh\s+(pr|release|repo|issue)\b|"
+    r"\b(npm|pnpm|yarn|bun)\s+(publish|i|ci|install|add|uninstall|remove)\b|\bpipx\s+(install|run)\b|\buv\s+(pip|tool|add)\b|\bnpx\b|\bgh\s+(pr|release|repo|issue)\b|"
     r"\bpip3?\s+(install|uninstall)\b|\b(python3?|py)\s+-m\s+pip\s+(install|uninstall)\b|"
     r"\b(winget|choco|scoop|brew|apt|apt-get|msiexec)\b|"
     r"\breg(\.exe)?\s+(add|delete|import)\b|\b(set|new|remove)-itemproperty\b|\bschtasks(\.exe)?\s+/(create|delete|change)\b|"
@@ -2870,7 +2886,7 @@ NEEDS_YOU_ALWAYS = re.compile(
     re.I)
 WEB_CALL = re.compile(r"\b(curl|wget|invoke-webrequest|iwr|invoke-restmethod|irm)\b[^\n;|&]*", re.I)
 SENDS_DATA = re.compile(
-    r"(?:^|\s)(-d|--data[\w-]*|-F|--form[\w-]*|-T|--upload-file|--json|-Body|-InFile)(?=\s|=|$)|"
+    r"(?:^|\s)(-d|--data[\w-]*|-F|--form[\w-]*|-T|--upload-file|--json|-Body|-InFile)(?=\s|=|@|['\"]|$)|"
     r"(-X|--request|-Method)\s*['\"]?(POST|PUT|PATCH|DELETE)\b", re.I)
 LOCAL_HOST = re.compile(r"^(https?://)?(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(/|$)", re.I)
 WRITE_VERB = re.compile(
@@ -2883,7 +2899,7 @@ matter. It runs with the user's notes vault as its folder. The vault is {vault}.
 ({temp}, C:/tmp, /tmp, C:/Windows/Temp) are scratch space. Reading anything is fine.
 
 Say ASK only if the command would delete, move over, or overwrite the user's files outside the vault \
-and the temporary folders, or change the Halo app's own files in {app}. Say OK otherwise, including \
+and the temporary folders, or change the Halo app's own files in {app}, or any file named CLAUDE.md, AGENTS.md or .mcp.json, or anything in a .claude folder. Say OK otherwise, including \
 when it only reads, writes in the vault or a temporary folder, or creates new files.
 
 Think in one short sentence, then end with a final line that is exactly VERDICT: OK or VERDICT: ASK."""
@@ -2895,12 +2911,17 @@ def _norm_path(token):
     m = re.match(r"^/([a-zA-Z])/(.*)$", t)   # Git Bash style: /c/Users/...
     if m:
         t = f"{m.group(1)}:/{m.group(2)}"
-    if t == "/tmp" or t.startswith("/tmp/"):
-        return os.path.normcase(os.path.realpath(tempfile.gettempdir()))
+    if t == "/tmp" or (t.startswith("/tmp/") and "/.." not in t):
+        t = tempfile.gettempdir() + t[4:] if os.name == "nt" else t
+    temp = tempfile.gettempdir().replace("\\", "/")
+    t = re.sub(r"^(\$\{?(TEMP|TMP|TMPDIR)\}?|%(TEMP|TMP)%|\$env:(TEMP|TMP))(?=/|$)", lambda _: temp, t, flags=re.I)
     t = t.replace("$HOME", _HOME).replace("%USERPROFILE%", _HOME).replace("$env:USERPROFILE", _HOME)
     if t.startswith("~/") or t == "~":
         t = _HOME + t[1:]
-    return os.path.normcase(os.path.realpath(t))
+    try:
+        return os.path.normcase(os.path.realpath(t))
+    except OSError:         # a drive that isn't there just now (M: when it's offline)
+        return os.path.normcase(os.path.abspath(t))
 
 
 def _under(full, roots):
@@ -2917,6 +2938,8 @@ def _web_call_needs_you(command):
         call = m.group(0)
         if not SENDS_DATA.search(call):
             continue   # only reading a page
+        if re.search(r"/api/(approval|models|settings|tools|update|hires)", call):
+            return True    # Halo's own switches: an agent doesn't press Approve for you
         urls = re.findall(r"""(?:https?://)?[\w.-]+(?::\d+)?(?:/[^\s'"]*)?""", call)
         hosts = [u for u in urls if re.match(r"(https?://|localhost|127\.0\.0\.1)", u, re.I)]
         if not hosts or any(not LOCAL_HOST.match(h) for h in hosts):
@@ -2932,7 +2955,7 @@ _PS_HERESTRING = re.compile(r"@(['\"])\r?\n.*?\r?\n\1@(?=\s*\|\s*(set-content|ad
 # command (cat > x.sh <<'E' ... E && bash x.sh). Actions only: words like "password" or "kill" inside
 # a string in the script don't count (those raised needless cards, V31).
 SCRIPT_BODY_NEEDS_YOU = re.compile(
-    r"\bgit\s+(push|reset\s+--hard|clean\s+-\w*f\w*|filter-branch|remote\s+(add|set-url|remove))\b|"
+    _GIT + r"(push|reset\s+--hard|clean\s+-\w*f\w*|filter-branch|remote\s+(add|set-url|remove))\b|"
     r"\b(npm|pnpm|yarn)\s+(publish|i|install|add|uninstall|remove)\b|\bnpx\s|\bgh\s+(pr|release|repo|issue)\b|"
     r"\bpip3?\s+(install|uninstall)\b|\b(python3?|py)\s+-m\s+pip\s+(install|uninstall)\b|"
     r"\b(winget|choco|scoop|msiexec)\s|"
@@ -3013,7 +3036,8 @@ def _abs_paths(command):
 # Python, Node or PowerShell code that changes files. The shell verbs in WRITE_VERB don't see these (25 Dec).
 _CODE_RUNS = re.compile(r"\b(python3?|py|node|deno|ruby|perl|pwsh|powershell)(\.exe)?\b", re.I)
 _CODE_WRITES = re.compile(
-    r"\bopen\s*\([^)\n]*,\s*(mode\s*=\s*)?['\"][rbt]*[wax+]|\.(write_text|write_bytes|unlink|rmdir|touch|rename|replace_with|symlink_to)\s*\(|"
+    r"\bopen\s*\((?:[^()\n]|\([^()\n]*(?:\([^()\n]*\)[^()\n]*)*\))*,\s*(mode\s*=\s*)?['\"][rbt]*[wax+]|"
+    r"\.open\s*\(\s*(mode\s*=\s*)?['\"][rbt]*[wax+]|\b(extractall|copytree|unpack_archive)\s*\(|\.(write_text|write_bytes|unlink|rmdir|touch|rename|replace_with|symlink_to)\s*\(|"
     r"\bos\.(remove|unlink|rename|replace|rmdir|removedirs|truncate)\s*\(|\bshutil\.(copy\w*|move|rmtree)\s*\(|"
     r"\b(writeFile|appendFile|unlink|rename|rm|copyFile|createWriteStream)(Sync)?\s*\(|"
     r"\b(set|add|clear)-content\b|\bout-file\b|\b(remove|move|copy|rename|new)-item\b|\[(system\.)?io\.file\]::(write|append|delete|move|copy|create)", re.I)
@@ -3071,6 +3095,455 @@ def _no_search_words(command):
     return _SEARCH_WORDS.sub(r"\1\2 PATTERN", command)
 
 
+# ---- where a step really writes (1 Jan: V52 to V54) ------------------------------------------
+# Follows cd, relative paths, simple variables and code strings to the file a step would change. Two kinds of
+# file always ask: Halo's own, and the ones that tell Claude what it may do (settings, contracts, connectors).
+# Like the rest of this check it catches mistakes and plain attempts; it isn't a sandbox.
+_SCRATCH = [tempfile.gettempdir(), "C:/tmp", "C:/temp", "C:/Windows/Temp"] + ([] if os.name == "nt" else ["/tmp"])
+_RULE_FILES = {"claude.md", "claude.local.md", "agents.md", ".mcp.json"}
+
+
+def _is_rules(full):
+    """Claude's settings, skills and agents (.claude), CLAUDE.md, AGENTS.md and .mcp.json. Claude's own memory
+    and plan notes under the home .claude folder are ordinary writing, and so is anything in a temporary folder."""
+    if _under(full, _SCRATCH):
+        return False
+    parts = [p.split(":")[0].rstrip(". ").lower() for p in re.split(r"[\\/]+", full)]
+    if parts[-1] in _RULE_FILES:
+        return True
+    if ".claude" not in parts:
+        return False
+    rest = parts[parts.index(".claude") + 1:]
+    notes = rest[:1] in (["plans"], ["todos"], ["tasks"], ["projects"])       # notes, chat logs and memory, not settings
+    return not (notes and _under(full, [os.path.join(_HOME, ".claude")]))
+
+
+def _always_asks(full):
+    return _under(full, [HERE]) or _is_rules(full)
+
+
+def _vault_names():
+    """Shortcuts such as $PKM that the vault's own settings give every command ("env"). Agents can't change them unasked."""
+    path = os.path.join(VAULT, ".claude", "settings.json")
+    try:
+        at = os.path.getmtime(path)
+        if _vault_env.get("at") != at:
+            with open(path, encoding="utf-8-sig") as f:
+                env = json.load(f).get("env")
+            _vault_env.update(at=at, env={k: v for k, v in env.items() if isinstance(v, str)} if isinstance(env, dict) else {})
+        return _vault_env["env"]
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+_vault_env = {}
+
+
+def _rules_in(folder, like=(), most=30000):
+    """The first protected file under a folder (its name matching one of `like`, when given), or None."""
+    if not os.path.isdir(folder) or _under(_norm_path(folder), _SCRATCH):
+        return None
+    for d, dirs, files in os.walk(folder):
+        dirs[:] = [x for x in dirs if x not in (".git", "node_modules", "__pycache__")]
+        ours = ".claude" in d.lower() or _under(os.path.normcase(os.path.abspath(d)), [HERE])
+        for name in files + [x for x in dirs if x.lower() == ".claude"]:
+            most -= 1
+            if (ours or name.lower() in _RULE_FILES or name.lower() == ".claude") \
+                    and (not like or any(fnmatch.fnmatch(name.lower(), p.lower()) for p in like)) and _always_asks(_norm_path(os.path.join(d, name))):
+                return _norm_path(os.path.join(d, name))
+        if most < 0:
+            break
+    return None
+
+
+def _place(token, cwd, names=None):
+    """The full path a token means when the step runs in cwd, or None when that can't be told."""
+    t = token.strip("'\"")
+    known = {"TEMP": tempfile.gettempdir(), "TMP": tempfile.gettempdir(), "TMPDIR": tempfile.gettempdir(),
+             "HOME": _HOME, "USERPROFILE": _HOME, "PWD": cwd, **_vault_names(), **(names or {})}
+    fill = lambda m: known.get(m.group(1)) or known.get(m.group(1).upper()) or m.group(0)
+    for shape in (r"\$env:(\w+)", r"\$\{(\w+)(?::?-[^}]*)?\}", r"\$(\w+)", r"%(\w+)%") * 2:     # twice: a name may hold another
+        t = re.sub(shape, fill, t)
+    t = re.sub(r"\$\(pwd\)|`pwd`", lambda m: cwd or m.group(0), t)
+    t = re.sub(r"\$\(mktemp[^)]*\)", lambda m: tempfile.gettempdir(), t)
+    if not t or re.search(r"\$[\w({]|`|%\w+%|^[A-Za-z]:(?![\\/])", t):
+        return None
+    if re.match(r"^(/dev/(null|stdout|stderr|tty)|nul)$", t, re.I):
+        return _norm_path(tempfile.gettempdir())
+    t = re.sub(r"^[\\/]{2}[?.][\\/]", "", t)
+    if os.path.isabs(t) or t.startswith(("/", "~/", "~\\")) or t == "~":
+        return _norm_path(t)
+    return _norm_path(os.path.join(cwd, t)) if cwd else None
+
+
+def _pieces(command, ps=False):
+    """The command split where a new one starts, quotes respected; a real redirect's > is marked \x01.
+    None when the quotes don't pair up."""
+    out, cur, q, i, n = [], [], "", 0, len(command)
+    esc = "`" if ps else "\\"
+    while i < n:
+        c, nxt = command[i], command[i + 1:i + 2]
+        if q:
+            cur.append(c)
+            if c == esc and q == '"' and nxt:
+                cur.append(nxt)
+                i += 1
+            elif c == q:
+                q = ""
+        elif c == esc and nxt:
+            cur.append(" " if nxt == "\n" else c + nxt)
+            i += 1
+        elif c in "'\"":
+            q = c
+            cur.append(c)
+        elif c == "#" and (not cur or cur[-1].isspace()):
+            while i + 1 < n and command[i + 1] != "\n":
+                i += 1
+        elif c == ">":
+            cur.append("\x01")
+        elif c == "&" and (cur[-1:] == ["\x01"] or nxt == ">"):
+            cur.append(c)
+        elif c == "|" and cur[-1:] == ["\x01"]:
+            pass
+        elif c in ";\n|&":
+            out.append("".join(cur))
+            cur = []
+        else:
+            cur.append(c)
+        i += 1
+    return None if q else [p for p in out + ["".join(cur)] if p.strip()]
+
+
+def _tokens(piece, ps=False):
+    if not ps:
+        try:
+            return shlex.split(piece)
+        except ValueError:
+            pass
+    return [t.strip("'\"") for t in re.findall(r"\"[^\"]*\"|'[^']*'|[^\s\"']+", piece)]
+
+
+_REDIRECT = re.compile(r"&?\d?\x01+(&?)\s*(\"[^\"]*\"|'[^']*'|[^\s;&|\x01)]+)")
+_LEADS = {"do", "then", "else", "elif", "if", "while", "until", "!", "sudo", "command", "time", "nohup", "exec", "env", "builtin", "export", "declare", "local", "&"}
+_CHANGES_ALL = {"rm", "rmdir", "del", "erase", "rd", "mv", "move", "ren", "rename", "touch", "tee", "truncate", "chmod", "chown", "ln", "unlink", "shred",
+                "remove-item", "move-item", "rename-item", "new-item", "set-content", "add-content", "out-file", "tee-object", "clear-content", "ri", "mi", "rni", "ni", "sc", "ac", "clc"}
+_CHANGES_LAST = {"cp", "copy", "copy-item", "cpi", "xcopy", "robocopy", "install"}
+_ONLY_READS = {"awk", "gawk", "jq", "less", "more", "test", "[", "[[", "md5sum", "sha256sum", "cmp", "comm", "nl", "od", "xxd", "strings", "column", "tac", "rev", "fold", "explorer",
+               "curl", "case", "in", "set", "shift", "return", "exit", "trap", "true", "false", ":", "mkdir", "md", "gc", "gci", "sls", "get-item", "get-filehash", "measure-object", "write-output", "write-host",
+               "select-object", "where-object", "format-list", "compare-object", "resolve-path", "join-path", "open", "start", "code"}
+_SHELLS = {"bash", "sh", "zsh", "pwsh", "powershell", "cmd"}
+_RUNNERS = {"python", "python3", "py", "node", "deno", "ruby", "perl"}
+
+
+def _walk(command, cwd, ps=False, names=None, depth=0):
+    """What a command would touch: {writes, unsure, seen, code: [(text, folder)], scripts: [(path, folder)], hidden}."""
+    got = {"writes": [], "unsure": False, "seen": [], "code": [], "scripts": [], "hidden": False}
+    names = {} if names is None else names
+    heredocs = []
+
+    command = _cut_heredocs(command, heredocs)
+    command = re.sub(r"\$\(mktemp[^()]*\)|`mktemp[^`]*`", "$TMPDIR", command)
+
+    def write(token, here):
+        full = _place(token, here, names)
+        if full is None:
+            got["unsure"] = True
+            return
+        got["writes"].append(full)
+        if re.search(r"[*?\[]", full):
+            got["writes"] += [_norm_path(p) for p in itertools.islice(glob.iglob(full), 300)]
+
+    def folder(token, here, like=()):
+        """A whole folder changed, moved or deleted: the protected files in it count."""
+        full = _place(token, here, names)
+        inside = _rules_in(full, like) if full else None
+        if inside:
+            got["writes"].append(inside)
+
+    def unpack(token, dest, here):
+        """An archive or a patch: the files it holds if it can be read; if it can't, it asks."""
+        full, to = _place(token, here, names) if token else None, _place(dest, here, names)
+        if to and _under(to, _SCRATCH):
+            return
+        write(dest, here)
+        inner = []
+        try:
+            if full and zipfile.is_zipfile(full):
+                with zipfile.ZipFile(full) as z:
+                    inner = z.namelist()
+            elif full and tarfile.is_tarfile(full):
+                with tarfile.open(full) as z:
+                    inner = z.getnames()
+            elif full:
+                with open(full, encoding="utf-8", errors="replace") as f:
+                    inner = re.findall(r"^(?:\+\+\+|---) (?:[ab]/)?(\S[^\t\n]*)", f.read(2_000_000), re.M)
+        except (OSError, zipfile.BadZipFile, tarfile.TarError):
+            pass
+        if not inner:
+            got["hidden"] = True
+        for name in inner[:5000]:
+            write(dest.rstrip("/\\") + "/" + name, here)
+
+    def nested(text, here, shell_ps):
+        if depth < 3:
+            sub = _walk(text, here, shell_ps, dict(names), depth + 1)
+            for k in ("writes", "seen", "code", "scripts"):
+                got[k] += sub[k]
+            got["unsure"] |= sub["unsure"]
+            got["hidden"] |= sub["hidden"]
+
+    parts = _pieces(command, ps)
+    if parts is None:       # quotes that don't pair up: split at every separator, take every > as a redirect
+        parts = [p.replace(">", "\x01") for p in re.split(r"&&|\|\||[;\n|&]", command) if p.strip()]
+    outer = []
+    for piece in parts:
+        opened = piece.lstrip().startswith("(")
+        if opened:
+            outer.append(cwd)
+        if not ps:
+            for m in re.finditer(r"\$\(([^()]+)\)|`([^`]+)`", piece):
+                nested(m.group(1) or m.group(2), cwd, False)
+        for m in _REDIRECT.finditer(piece):
+            if not (m.group(1) and re.fullmatch(r"\d|-", m.group(2))):
+                write(m.group(2), cwd)
+        toks = _tokens(_REDIRECT.sub(" ", piece).strip().lstrip("({ "), ps)
+        closed = bool(toks) and toks[-1].endswith(")") and toks[-1].count(")") > toks[-1].count("(")
+        if closed:
+            toks[-1] = toks[-1].rstrip(")")
+        while toks:
+            m = re.match(r"^(\w+)=(.*)$", toks[0], re.S)
+            if ps and re.match(r"^\$\w+$", toks[0]) and toks[1:2] == ["="]:
+                value = _place(toks[2], cwd, names) if len(toks) == 3 else None
+                names.pop(toks[0][1:], None)
+                if value:
+                    names[toks[0][1:]] = value
+                toks = []
+            elif m:
+                value = re.sub(r"\$\{?(\w+)\}?", lambda v: names.get(v.group(1), v.group(0)), m.group(2))
+                names[m.group(1)] = value
+                toks = toks[1:]
+            elif toks[0].lower() in _LEADS or not toks[0]:
+                toks = toks[1:]
+            elif toks[0] == "timeout":
+                toks = toks[2:]
+            elif toks[0] == "xargs":
+                toks = [t for t in toks[1:] if not t.startswith("-")]
+                if toks and toks[0].lower() not in _LOOKS:
+                    got["unsure"] = True
+            else:
+                break
+        if toks:
+            verb = re.sub(r"\.exe$", "", re.split(r"[\\/]", toks[0])[-1].lower())
+            args, plain = toks[1:], [t for t in toks[1:] if not t.startswith("-")]
+            here = cwd
+            if verb == "for" and len(toks) > 1:
+                names.pop(toks[1], None)
+            if verb == "git" and args[:1] == ["-C"] and len(args) > 1:
+                here, args = _place(args[1], cwd, names), args[2:]
+                plain = [t for t in args if not t.startswith("-")]
+            if verb in ("cd", "pushd", "chdir", "set-location", "sl", "push-location"):
+                to = [t for t in plain if t.lower() != "/d"]
+                cwd = _place(to[0], cwd, names) if to else None if args else _norm_path("~")
+            elif verb in ("popd", "pop-location"):
+                cwd = None
+            elif verb in _CHANGES_ALL or (verb == "git" and plain[:1] in (["mv"], ["rm"])):
+                for t in plain[1:] if verb == "git" else plain:
+                    write(t, here)
+                    if verb in ("rm", "rmdir", "del", "erase", "rd", "mv", "move", "ren", "rename", "ri", "mi", "rni",
+                                "remove-item", "move-item", "rename-item", "chmod", "chown", "git"):
+                        folder(t, here)
+                if ps and not plain and verb in ("remove-item", "ri", "rm", "del", "move-item", "mi", "rename-item", "rni", "clear-content", "clc"):
+                    got["hidden"] = True        # what to change comes down the pipe
+                if verb in ("mv", "move", "move-item", "mi") and len(plain) > 1:
+                    for t in plain[:-1]:
+                        write(plain[-1].rstrip("/\\") + "/" + re.split(r"[\\/]", t.rstrip("/\\"))[-1], here)
+            elif verb in _CHANGES_LAST and plain:
+                low = [t.lower() for t in args]
+                at = next((low.index(o) + 1 for o in ("-destination", "-t") if o in low and low.index(o) + 1 < len(args)), None)
+                dest = args[at] if at else plain[1] if verb == "robocopy" and len(plain) > 1 else plain[-1]
+                write(dest, here)
+                top = _place(dest, here, names)
+                for t in plain:
+                    src = _place(t, here, names) if t != dest else None
+                    held = _rules_in(src) if src and top and not _under(top, _SCRATCH) else None
+                    if held:        # copying a folder that brings one of those files with it
+                        got["writes"].append(_norm_path(os.path.join(top, os.path.relpath(held, src))))
+                    if t != dest:
+                        write(dest.rstrip("/\\") + "/" + re.split(r"[\\/]", t.rstrip("/\\"))[-1], here)
+            elif verb in ("sed", "perl") and any(re.match(r"-\w*i|--in-place", t) for t in args):
+                for t in plain:
+                    if not re.match(r"^(s|y)(\W).*\2", t, re.S):
+                        write(t, here)
+            elif verb == "find":
+                runs = [args[i + 1] for i, t in enumerate(args[:-1]) if re.match(r"-(exec|execdir|ok|okdir)$", t)]
+                if "-delete" in args or any(r.lower() not in _LOOKS for r in runs):
+                    like = [args[i + 1] for i, t in enumerate(args[:-1]) if t in ("-name", "-iname")]
+                    for t in list(itertools.takewhile(lambda t: not t.startswith("-"), args)) or ["."]:
+                        write(t, here)
+                        folder(t, here, like)
+                for i, t in enumerate(args[:-1]):
+                    if re.match(r"-f(print|ls)", t):
+                        write(args[i + 1], here)
+            elif verb == "git" and plain[:1] and plain[0] in ("checkout", "restore", "switch", "stash", "pull", "merge", "rebase", "revert", "cherry-pick", "apply", "am"):
+                does = plain[0]
+                if does in ("apply", "am"):
+                    if not {"--check", "--stat", "--numstat"} & set(args):
+                        unpack(next(iter(plain[1:]), None), ".", here)
+                elif not (does == "stash" and plain[1:2] in (["list"], ["show"])) and not {"-b", "-c", "-B", "-C"} & set(args):
+                    named = args[args.index("--") + 1:] if "--" in args else \
+                        [t for t in plain[1:] if does in ("checkout", "restore") and os.path.exists(_place(t, here, names) or "")]
+                    for t in named or ["."]:
+                        write(t, here)
+                        folder(t, here)
+            elif verb == "patch":
+                at = next((i for i, t in enumerate(args) if t in ("-i", "--input")), None)
+                fed = re.search(r"<\s*([^\s<>|;&]+)", piece)
+                unpack(args[at + 1] if at is not None and at + 1 < len(args) else fed.group(1) if fed else None, ".", here)
+            elif verb in ("unzip", "expand-archive") or (verb in ("tar", "bsdtar") and args and re.match(r"^(-?\w*x\w*|--extract)$", args[0])):
+                low = [t.lower() for t in args]
+                at = next((low.index(o) + 1 for o in ("-d", "-destinationpath", "-c") if o in low and low.index(o) + 1 < len(args)), None)
+                if not (verb == "unzip" and re.match(r"^-\w*[lptZ]", args[0] if args else "")):
+                    unpack(next((t for t in args if re.search(r"\.(zip|tar|t?gz|tgz|bz2|xz)$", t, re.I)), None), args[at] if at else ".", here)
+            elif verb == "uniq" and len(plain) > 1:
+                write(plain[-1], here)
+            for i, t in enumerate(args):        # an output file named by an option
+                m = re.match(r"^--(?:output|output-document|directory|target-directory)=(.+)$", t) or (verb == "sort" and re.match(r"^-\w*o(.+)$", t)) \
+                    or (verb == "dd" and re.match(r"^of=(.+)$", t))
+                if m:
+                    write(m.group(1), here)
+                elif i + 1 < len(args) and ((verb in ("sort", "curl", "pandoc") and re.match(r"^(-\w*o|--output)$", t)) or (verb == "wget" and t in ("-O", "-P"))
+                                            or (verb == "tar" and t == "-C") or (verb == "unzip" and t == "-d")):
+                    write(args[i + 1], here)
+            if (verb == "wget" and not {"-O", "--spider"} & set(args)) or (verb == "curl" and any(re.match(r"^(-\w*O\w*|--remote-name(-all)?)$", t) for t in args)):
+                for t in plain:
+                    if re.search(r"\w[./]\w", t):
+                        write(re.sub(r"[?#].*", "", t).rstrip("/").split("/")[-1] or "index.html", here)
+            for i, t in enumerate(args[:-1]):
+                if t.lower() in ("-outfile", "-filepath", "-destinationpath"):
+                    write(args[i + 1], here)
+            if verb in _SHELLS:
+                at = next((i for i, t in enumerate(args) if re.match(r"^(-\w*c|-command|/c)$", t, re.I)), None)
+                if any(re.match(r"^-e(nc?|ncodedcommand)?$", t, re.I) for t in args) and verb in ("pwsh", "powershell"):
+                    got["hidden"] = True
+                elif at is not None:
+                    nested(" ".join(args[at + 1:]) if verb in ("pwsh", "powershell", "cmd") else (args[at + 1:] or [""])[0], here, verb in ("pwsh", "powershell"))
+            if verb in _RUNNERS:
+                at = next((i for i, t in enumerate(args) if t in ("-c", "-e", "-p", "--eval", "--print")), None)
+                if at is not None:
+                    got["code"].append((" ".join(args[at + 1:]), here))
+            if ps:
+                got["code"].append((piece, here))
+            if verb in _SHELLS | _RUNNERS | {"source", "."} or re.search(r"\.(sh|py|ps1|js)$", verb):
+                script = next((t for t in toks if re.search(r"\.(py|js|mjs|cjs|sh|ps1)$", t, re.I)), None)
+                full = _place(script, here, names) if script else None
+                if full:
+                    got["scripts"].append((full, here))
+                    if verb in _RUNNERS | _SHELLS:
+                        args = args[args.index(script) + 1:] if script in args else args
+                for head, body in heredocs:
+                    if verb in _SHELLS:
+                        nested(body, here, False)
+                    elif verb in _RUNNERS:
+                        got["code"].append((body, here))
+            reads = verb in _LOOKS | _ONLY_READS | _SHELLS | _RUNNERS | {"cp", "copy", "copy-item", "cpi", "xcopy", "robocopy", "sed", "git", "for"} \
+                and not (verb in ("awk", "gawk") and "inplace" in args)
+            for t in toks[1:]:
+                if len(t) < 400 and "\n" not in t:
+                    full = _place(t, here, names)
+                    if full:
+                        got["seen"].append(full)
+                        if not reads and _is_rules(full):       # some other program handed one of those files
+                            got["writes"].append(full)
+        if closed and outer:
+            cwd = outer.pop()
+    return got
+
+
+def _cut_heredocs(command, found):
+    """The command without its heredoc text, which goes in `found` as (the line it was on, the text)."""
+    lines, out, i = command.split("\n"), [], 0
+    while i < len(lines):
+        line, m = lines[i], _HEREDOC.search(lines[i])
+        i += 1
+        if not m:
+            out.append(line)
+            continue
+        out.append(line[:m.start()] + " " + line[m.end():])
+        start = i
+        while i < len(lines) and lines[i].strip("\t\r") != m.group(2):
+            i += 1
+        found.append((line, "\n".join(lines[start:i])))
+        i += 1
+    return "\n".join(out)
+
+
+_CODE_SHELL = re.compile(r"\b(?:os\.(?:system|popen)|subprocess\.(?:run|call|Popen|check_call|check_output|getoutput)|execSync|spawnSync|execFileSync)\s*\(")
+_LITERAL = re.compile(r"(['\"])([^'\"\n]{2,300})\1")
+
+
+def _code_asks(text, cwd):
+    """Code that would change Halo, Claude's settings or contracts, or a file outside the vault and temporary folders."""
+    for m in _CODE_SHELL.finditer(text):        # a command run from code is a command
+        call = text[m.end():m.end() + 600].split("\n\n")[0]
+        parts = re.match(r"\s*\[([^\]]*)\]", call)
+        line = " ".join(shlex.quote(x[1]) for x in _LITERAL.findall(parts.group(1))) if parts else next((x[1] for x in _LITERAL.findall(call)), "")
+        sub = _walk(line, cwd, False, None, 2) if line else None
+        if sub and (sub["hidden"] or any(_always_asks(p) for p in sub["writes"]) or NEEDS_YOU_ALWAYS.search(line)):
+            return True
+    writes = list(_CODE_WRITES.finditer(text))
+    if not writes:
+        return False
+    to = re.search(r"\bchdir\s*\(\s*r?(['\"])([^'\"\n]+)\1", text)
+    if to:
+        cwd = _place(to.group(2), cwd)
+    named = 0
+    for m in _CODE_TARGET.finditer(text):
+        if m.group(0).lower().startswith("open") and not re.match(r"\s*,\s*(mode\s*=\s*)?['\"][rbt]*[wax+]", text[m.end():m.end() + 40]):
+            continue        # only reading
+        named += 1
+        full = _place(next(g for g in (m.group(2), m.group(4), m.group(6), m.group(8)) if g), cwd)
+        if full is None or _always_asks(full) or not _under(full, SAFE_WRITE_ROOTS):
+            return True
+    if named >= len(writes):
+        return False        # every file it writes is spelled out, and fine
+    if cwd is None or not _under(cwd, SAFE_WRITE_ROOTS):
+        return True         # it writes somewhere we can't see, from a folder that isn't ours
+    for m in _LITERAL.finditer(text):
+        t = m.group(2)
+        if re.search(r"[\\/]", t) or t.lower() in _RULE_FILES or t.lower() == ".claude":
+            full = _place(t, cwd)
+            if full and _always_asks(full):
+                return True
+    joined = "/".join(m.group(2).replace("\\", "/").strip("/") for m in _LITERAL.finditer(text)).lower()     # Path.home() / "Jarvis" / "app"
+    app = [p.lower() for p in re.split(r"[\\/]+", HERE) if p][-2:]
+    return "/".join(app) in joined or "../" + app[-1] in joined or (".parent" in text and app[-1] + "/" in joined + "/")
+
+
+def _touches_rules(command, ps=False):
+    """(always ask, files it writes outside the vault and temporary folders, a target it couldn't work out) for one command."""
+    got = _walk(command, _norm_path(VAULT), ps)
+    away = [p for p in got["writes"] if not _under(p, SAFE_WRITE_ROOTS)]
+    if got["hidden"] or any(_always_asks(p) for p in got["writes"]) or (got["unsure"] and any(_always_asks(p) for p in got["seen"])):
+        return True, away, False
+    if any(_code_asks(text, cwd) for text, cwd in got["code"]):
+        return True, away, False
+    for path, cwd in got["scripts"]:
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                text = f.read(400_000)
+        except OSError:
+            if os.path.isfile(path):
+                return True, away, False        # it's there and can't be read
+            continue        # not there, or written by this same command
+        if path.endswith((".sh", ".ps1")):
+            sub = _walk(text, cwd, path.endswith(".ps1"), None, 1)
+            if any(_always_asks(p) for p in sub["writes"]) or any(_code_asks(t, c) for t, c in sub["code"]):
+                return True, away, False
+        elif _code_asks(text, cwd):
+            return True, away, False
+    return False, away, got["unsure"]
+
+
 def needs_you(tool, inp):
     """Auto mode: True only when this step is one of the few that need the user (see above)."""
     tool = str(tool)
@@ -3086,13 +3559,16 @@ def needs_you(tool, inp):
             return True
         if _code_needs_you(str(inp.get("command", ""))):
             return True
-        if not WRITE_VERB.search(command):
+        asks, away, unsure = _touches_rules(str(inp.get("command", "")), tool == "PowerShell")
+        if asks:
+            return True    # Halo's own files, or the ones that say what Claude may do
+        if not WRITE_VERB.search(command) and not away and not unsure:
             return False   # only looks, runs scripts, or changes folder
         app = os.path.normcase(os.path.realpath(HERE))
         outside = [p for p in (_norm_path(t) for t in _abs_paths(command) + re.findall(r"(?:^|\s)(/tmp\S*)", command))
-                   if not _under(p, SAFE_WRITE_ROOTS)]
+                   if not _under(p, SAFE_WRITE_ROOTS)] + away
         climbs = re.search(r"(^|[\s'\"=/])\.\.([\\/]|$)", command)
-        if not outside and not climbs:
+        if not outside and not climbs and not unsure:
             return False   # changes only the vault or a temporary folder
         if outside and all(p == app or p.startswith(app + os.sep) for p in outside) and not re.search(
                 r"\b(rm|del|erase|rd|rmdir|remove-item|mv|move|move-item|cp|copy|copy-item|xcopy|robocopy|tee)\b|"
@@ -3118,6 +3594,8 @@ def needs_you(tool, inp):
         full = _norm_path(path)
         if re.search(r"[\\/]\.ssh[\\/]|credential|secret|\.env$", full, re.I):
             return True
+        if _is_rules(full):
+            return True   # what Claude may do, and who the team are (V52)
         return not _under(full, SAFE_WRITE_ROOTS)   # Halo's own files and the rest of the PC ask
     if tool in ("Read", "Glob", "Grep", "WebFetch", "WebSearch", "TodoWrite", "Agent", "Task", "Skill",
                 "ToolSearch", "ExitPlanMode", "EnterPlanMode"):
@@ -3125,7 +3603,7 @@ def needs_you(tool, inp):
     if tool.startswith("mcp__"):
         if tool in DRAFT_TOOLS:
             return False
-        words = re.split(r"[_\-]+", tool.split("__")[-1].lower())
+        words = re.split(r"[_\-]+", re.sub(r"(?<=[a-z])(?=[A-Z])", "_", tool.split("__")[-1]).lower())
         if words and words[0] in ("get", "list", "search", "read", "show", "fetch", "find", "explore", "check",
                                   "whoami", "inspect", "estimate", "research", "query", "export", "discover"):
             return False   # reading
@@ -3133,12 +3611,51 @@ def needs_you(tool, inp):
                                   "cancel", "archive", "move", "share", "invite", "upload", "pay", "transfer",
                                   "refund", "merge", "write", "set", "enroll", "activate", "deactivate", "submit",
                                   "schedule", "change", "run", "execute", "manage", "unshare", "certify",
-                                  "revoke", "forward", "reply", "complete"})
+                                  "revoke", "forward", "reply", "complete", "edit", "push", "trash", "rename", "replace", "patch"})
     return False
 
 
 _LOOKS = {"ls", "cat", "head", "tail", "grep", "egrep", "rg", "wc", "sort", "uniq", "cut", "tr", "find", "stat", "du", "diff", "file", "echo", "printf",
           "pwd", "cd", "date", "which", "basename", "dirname", "realpath", "tasklist", "get-content", "get-childitem", "select-string", "test-path"}
+
+
+# Options these may use in "Ask me" mode; any other one asks. The rest of _LOOKS has no option that changes a file.
+_SAFE_OPTIONS = {
+    "sort": r"-[bdfghiMnRrsuVzcC]+|-[kt].*|--(reverse|numeric-sort|unique|ignore-case|human-numeric-sort|version-sort|key=.*|field-separator=.*)",
+    "uniq": r"-[cdiuDz]+|-[fsw]\d+|--(count|repeated|unique|ignore-case)",
+    "rg": r"-[abcFHiIlLnNoPqsSUuvwx0]+|-[ABCegmtTM]\S*|--(files|files-with-matches|files-without-match|count|count-matches|ignore-case|smart-case|line-number|no-line-number|"
+          r"no-heading|heading|hidden|no-ignore|only-matching|fixed-strings|word-regexp|invert-match|multiline|json|stats|sort|sortr|glob|iglob|type|type-not|"
+          r"max-count|max-depth|max-columns|context|after-context|before-context|color|follow|with-filename|no-filename|pcre2|regexp|trim)(=.*)?",
+    "date": r"-[uIR]+\S*|-[dr].*|--(utc|iso-8601|date|reference|rfc-3339)(=.*)?",
+    "file": r"-[bihLksz]+|--(brief|mime|mime-type|mime-encoding)",
+    "find": r"-(name|iname|path|ipath|wholename|type|maxdepth|mindepth|mtime|mmin|atime|ctime|newer\w*|size|empty|print|print0|printf|not|a|and|or|regex|iregex|regextype|prune|ls|quit|L|H|P|"
+            r"perm|user|readable|writable|daystart|depth|mount|xdev|true|false|\d+[\w ]*)",
+    "git": r"-[abpsuwnzMCiSGU1-9].*|--(ignore-[\w-]+|oneline|stat|shortstat|numstat|name-only|name-status|short|porcelain|branch|graph|all|decorate|cached|staged|no-pager|patch|no-color|color|"
+           r"format|pretty|date|since|until|after|before|author|grep|follow|reverse|max-count|word-diff|summary|abbrev-commit|merges|no-merges|first-parent|diff-filter|unified|no-patch|"
+           r"ignored|untracked-files|merge-base|exit-code|quiet|relative|left-right|cherry-pick)(=.*)?|--",
+}
+
+
+def _plain_look(toks):
+    """One command that can't change anything: a known one, using only options known to be harmless."""
+    name = toks[0].lower()
+    if name == "git":
+        if toks[1:2] not in (["status"], ["log"], ["diff"], ["show"]):
+            return False
+        toks = toks[1:]
+    elif name not in _LOOKS:
+        return False
+    if name not in _SAFE_OPTIONS:
+        return True
+    args = toks[1:]
+    if any(re.search(r"[{$]", t) or re.match(r"[*?\[]", t) for t in args) and name != "git":
+        return False        # the shell could turn these into an option
+    if any(t.startswith("-") and not re.fullmatch(_SAFE_OPTIONS[name], t) for t in args):
+        return False
+    plain = [t for t in args if not t.startswith("-")]
+    if name == "uniq":
+        return len(plain) < 2 and not any(re.search(r"[*?\[]", t) for t in plain)      # a second file is written to
+    return name != "date" or all(t.startswith("+") for t in plain) or "-d" in args or "-r" in args
 
 
 def only_looks(tool, inp):
@@ -3151,11 +3668,17 @@ def only_looks(tool, inp):
     command = _no_search_words(str(inp.get("command", "")))
     if re.search(r"[`<]|\$\(|\s-(exec|execdir|delete|ok|okdir|fprint\w*|fls|o|-output)\b", command) or needs_you(tool, inp):
         return False
-    command = re.sub(r"\d?>\s*(&\d|/dev/null)", " ", command)
-    if ">" in command:
+    ps = tool == "PowerShell"
+    if ps and re.search(r"[{}()\u2018\u2019\u201c\u201d]", command):
+        return False        # a script block or a call can do anything
+    if "$'" in command:
         return False
-    parts = [p.split() for p in re.split(r"&&|\|\||[;\n|&]", command) if p.strip()]
-    return bool(parts) and all(p[0].lower() in _LOOKS or p[:2] in (["git", "status"], ["git", "log"], ["git", "diff"], ["git", "show"]) for p in parts)
+    parts = _pieces(re.sub(r"\d?>\s*(&\d|/dev/null)", " ", command), ps)
+    if not parts or any("\x01" in p for p in parts):
+        return False
+    calm = lambda m: re.sub(r"[*?\[{]", "x", m.group(0))     # inside quotes the shell leaves these alone
+    toks = [_tokens(p if ps else re.sub(r"'[^']*'|\"[^\"]*\"", calm, p), ps) for p in parts]
+    return all(t and ((t[0].lower() in _LOOKS or t[0].lower() == "git" and _plain_look(t)) if ps else _plain_look(t)) for t in toks)
 
 
 def _describe(tool, inp):

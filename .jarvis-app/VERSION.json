@@ -1,7 +1,13 @@
 {
-  "version": "2027.01.01.1",
+  "version": "2027.01.01.2",
   "_how": "Every push: bump version, add a new entry at the top of history. 'notes' is for installs older than 2026.11.05.9, whose updater only reads this list; keep it as all history notes. 'tour' lists the tutorial step ids (TOUR_STEPS in viewer/index.html) this release added or changed, for the 'what's new' tour; run check_tour.py before pushing.",
   "notes": [
+    "Safer approvals. Halo now asks you before the team changes its own instructions, Claude's settings and connectors, or Halo itself, including many less obvious ways of doing it. Everyday work on your notes goes ahead as before.",
+    "Today: the buttons always act on the item you clicked, and new approvals appear even while you're picking a date. A question you've answered stays on Today, marked 'Not sent to the team yet', until you send it.",
+    "Decisions: a condition you type is kept when you press 'Go with that'. If a document is too long to read in one go, Halo tells you how much it read.",
+    "Talking to Halo: only one microphone listens at a time, Halo no longer picks up its own voice, and a spoken 'yes' can't answer a question that's hidden behind another screen.",
+    "Spreadsheet tiles notice when a sheet changes shape, and tell you about errors instead of quietly showing a wrong total. Amounts such as $1.2m are read properly. Each spreadsheet tile is set up again once after this update.",
+    "Reports that finished while you were away now reach Today, up to 14 days back.",
     "Tidy-up of the examples: sample names in forms and guides are now clearly made up. Nothing works differently.",
     "Mission control can now be built around you. Halo asks a few questions about what you want to see at a glance, works out your tiles, and helps you connect what they need, such as your accounts, CRM, online store, project board or website figures. About three minutes. If you already use Halo, it offers this once; you can start it any time from Mission control, with Set up my board, or by saying 'set up my Mission control'.",
     "No connector for your system? Point a tile at an Excel or CSV file, or at the folder its exports are saved in, and Halo reads the newest one. Halo adds up every row itself, so totals are exact.",
@@ -142,6 +148,18 @@
     "The welcome screen no longer fails after Jarvis reloads itself."
   ],
   "history": [
+    {
+      "version": "2027.01.01.2",
+      "notes": [
+        "Safer approvals. Halo now asks you before the team changes its own instructions, Claude's settings and connectors, or Halo itself, including many less obvious ways of doing it. Everyday work on your notes goes ahead as before.",
+        "Today: the buttons always act on the item you clicked, and new approvals appear even while you're picking a date. A question you've answered stays on Today, marked 'Not sent to the team yet', until you send it.",
+        "Decisions: a condition you type is kept when you press 'Go with that'. If a document is too long to read in one go, Halo tells you how much it read.",
+        "Talking to Halo: only one microphone listens at a time, Halo no longer picks up its own voice, and a spoken 'yes' can't answer a question that's hidden behind another screen.",
+        "Spreadsheet tiles notice when a sheet changes shape, and tell you about errors instead of quietly showing a wrong total. Amounts such as $1.2m are read properly. Each spreadsheet tile is set up again once after this update.",
+        "Reports that finished while you were away now reach Today, up to 14 days back."
+      ],
+      "tour": []
+    },
     {
       "version": "2027.01.01.1",
       "notes": [

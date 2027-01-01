@@ -6,6 +6,7 @@ decision record in the vault. Nothing is applied to the source: at the end the u
 the team from the chat box, so they see and send that message themselves.
 """
 import datetime
+import hashlib
 import html
 import json
 import os
@@ -20,6 +21,7 @@ STATE = None            # data/decisions.json
 WRITE_ROOT = None       # tests only: records go here instead of the vault
 MAX_ITEMS = 40
 KEEP_DONE = 12          # finished sets kept on the screen
+MAX_CHARS = 60000       # of a document read in one go
 TEXT = {".md", ".txt", ".csv", ".html", ".docx"}
 LOOK = {".pdf", ".png", ".jpg", ".jpeg", ".webp"}       # the model opens these itself
 ANSWERS = {"approve": "Approved", "condition": "Approved with a condition", "flag": "Flagged", "answer": "Answered"}
@@ -67,10 +69,44 @@ def _load():
 
 
 def _save(d):
-    done = [s["id"] for s in d["sets"] if s["status"] == "done"]
+    done = [s["id"] for s in d["sets"] if s["status"] == "done" and not _waiting(s)]
     drop = set(done[:-KEEP_DONE])
     d["sets"] = [s for s in d["sets"] if s["id"] not in drop]
     S._write_json(STATE, d)
+
+
+def _to_send(i):
+    """An answer to one of Today's questions that hasn't gone to the team yet. (Answers from before 1 Jan have no "sent".)"""
+    a = i.get("answer")
+    return bool(i.get("need") and a and a["how"] != "flag" and "sent" in a and not a["sent"])
+
+
+def _waiting(s):
+    return any(_to_send(i) for i in s["items"])
+
+
+def unsent():
+    """{question id on Today: the answer given} for answers not sent to the team yet: Today keeps showing those."""
+    return {i["need"]: ANSWERS[i["answer"]["how"]].lower() + (f": {i['answer']['note']}" if i["answer"]["note"] else "")
+            for s in _load()["sets"] for i in s["items"] if _to_send(i)}
+
+
+def handed(sent):
+    """These answers went to the team from the chat box: [{"id": question, "at": when it was answered}]. Only those leave
+    Today: one answered, or changed, after the message was written still has to go."""
+    went = {str(x.get("id")): x.get("at") for x in sent if isinstance(x, dict)} if isinstance(sent, list) else {}
+    gone = []
+    with _lock:
+        d = _load()
+        for s in d["sets"]:
+            for i in s["items"]:
+                if _to_send(i) and went.get(i["id"]) == i["answer"]["at"]:
+                    i["answer"]["sent"] = time.time()
+                    gone.append(i["need"])
+        _save(d)
+    for need in gone:
+        _today("clear", need)
+    return {"ok": True, "sent": len(gone)}
 
 
 def _find(d, sid):
@@ -97,7 +133,7 @@ def document_text(path):
         x = re.sub(r"</w:tr>", "\n", re.sub(r"<w:tab/>", "\t", x))
         return html.unescape(re.sub(r"<[^>]+>", "", re.sub(r"</w:p>", "\n", x)))
     with open(path, encoding="utf-8", errors="replace") as f:
-        text = f.read(400_000)
+        text = f.read(4_000_000)
     if ext == ".html":
         text = re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", text)
         text = html.unescape(re.sub(r"<[^>]+>", " ", text))
@@ -131,16 +167,21 @@ def parse(text):
 def _read(sid, full):
     ext = os.path.splitext(full)[1].lower()
     try:
+        cut = ""
         if ext in LOOK:
             raw, _ = S.call_claude(S.QUICK_MODEL, f"Read this file, all of it, then do your job with it:\n{full}", SYSTEM, vault=True)
         else:
             text = document_text(full).strip()
             if not text:
                 raise S.ChatError(400, "There's no text in that document.")
-            cut = "\n[The document goes on; only this much was read.]" if len(text) > 60000 else ""
-            raw, _ = S.call_claude(S.QUICK_MODEL, f"<document name={json.dumps(os.path.basename(full))}>\n{text[:60000]}{cut}\n</document>", SYSTEM)
+            goes_on = "\n[The document goes on; only this much was read.]" if len(text) > MAX_CHARS else ""
+            if goes_on:
+                cut = f"It's long, so Halo read only the first {max(1, round(MAX_CHARS / len(text) * 100))}%. Check the rest yourself, or split it and review the parts."
+            raw, _ = S.call_claude(S.QUICK_MODEL, f"<document name={json.dumps(os.path.basename(full))}>\n{text[:MAX_CHARS]}{goes_on}\n</document>", SYSTEM)
         title, items, before = parse(raw)
-        out = {"status": "open", "items": items, "before": before, **({"title": title} if title else {})}
+        if len(items) >= MAX_ITEMS:
+            cut = (cut + f" It also stopped at {MAX_ITEMS} questions; there may be more.").strip()
+        out = {"status": "open", "items": items, "before": before, "cut": cut, **({"title": title} if title else {})}
         if not items:
             out.update(status="failed", error="Nothing in it is waiting for a decision.")
     except S.ChatError as e:
@@ -184,7 +225,7 @@ def from_today():
     rows = [n for n in S.todayscreen.needs(S.todayscreen._load()) if n["kind"] == "report"]
     with _lock:
         d = _load()
-        s = next((s for s in d["sets"] if s.get("today") and s["status"] == "open"), None)
+        s = next((s for s in d["sets"] if s.get("today") and (s["status"] == "open" or _waiting(s))), None)
         have = {i["need"] for i in s["items"]} if s else set()
         items = [{"id": secrets.token_hex(4), "need": n["id"], "group": n["from"], "title": n["title"], "detail": [n["why"]] if n["why"] else [],
                   "ref": "", "kind": "answer" if n["say"].rstrip().endswith(":") else "approve", "options": [], "recommend": "",
@@ -196,6 +237,11 @@ def from_today():
             d["sets"].append(s)
         waiting = {n["id"] for n in rows}       # cleared or settled on Today since: nothing left to ask
         s["items"] = [i for i in s["items"] if i["answer"] or i["need"] in waiting] + items
+        if not s["items"]:                      # they were all cleared on Today
+            d["sets"].remove(s)
+            _save(d)
+            raise S.ChatError(400, "No questions are waiting on Today.")
+        s["status"] = "done" if all(i["answer"] for i in s["items"]) else "open"
         _save(d)
         return {"id": s["id"]}
 
@@ -213,13 +259,11 @@ def answer(sid, iid, how, note=""):
         i = next((i for i in s["items"] if i["id"] == iid), None)
         if not i or s["status"] not in ("open", "done"):
             raise S.ChatError(404, "That question isn't here any more.")
-        i["answer"] = {"how": how, "note": note, "at": time.time()}
+        i["answer"] = {"how": how, "note": note, "at": time.time(), **({"sent": None} if i.get("need") else {})}
         s["status"] = "done" if all(x["answer"] for x in s["items"]) else "open"
         _record(s)
         _save(d)
-    if i.get("need") and how != "flag":         # flagged ones stay on Today
-        _today("clear", i["need"])
-    return s
+    return s                                    # Today keeps the question until the answers are sent (handed)
 
 
 def undo(sid, iid):
@@ -260,12 +304,23 @@ def _record(s):
             n += 1
         s["record"] = rel
     path = os.path.join(root, s["record"])
+    if s.get("written") and os.path.exists(path):       # added to since: leave that one alone and start the next version
+        with open(path, "rb") as f:
+            same = hashlib.sha256(f.read()).hexdigest() == s["written"]
+        if not same:
+            stem, n = re.sub(r"\.\d+\.md$", "", s["record"]), 0
+            while os.path.exists(os.path.join(root, f"{stem}.{n}.md")):
+                n += 1
+            s["record"] = f"{stem}.{n}.md"
+            path = os.path.join(root, s["record"])
     os.makedirs(os.path.dirname(path), exist_ok=True)
     done, left = [i for i in s["items"] if i["answer"]], [i for i in s["items"] if not i["answer"]]
     out = ["---", "source: halo-decisions", f"created: {time.strftime('%Y-%m-%d', time.localtime(s['at']))}",
-           *([f"decided_by: {S.me()}"] if S.me() else []), f"status: {'complete' if not left else 'in progress'}", "---", "", f"# {s['title']}: decisions", ""]
+           *([f"decided_by: {S.me()}"] if S.me() else []), f"status: {'in progress' if left else 'complete for the part that was read' if s.get('cut') else 'complete'}", "---", "", f"# {s['title']}: decisions", ""]
     if s.get("source"):
         out += [f"Reviewed from `{s['source']}`.", ""]
+    if s.get("cut"):
+        out += [f"**Not the whole document.** {s['cut']}", ""]
     out += [f"{len(done)} of {len(s['items'])} decided.", ""]
     group = None
     for i in done:
@@ -284,12 +339,16 @@ def _record(s):
     with open(tmp, "w", encoding="utf-8") as f:
         f.write("\n".join(out))
     os.replace(tmp, path)
+    with open(path, "rb") as f:
+        s["written"] = hashlib.sha256(f.read()).hexdigest()
 
 
 def edit(body):
     op, sid = body.get("op"), str(body.get("set") or "")
     if op == "start":
         return begin(str(body.get("path") or ""))
+    if op == "handed":
+        return handed(body.get("items"))
     if op == "today":
         return from_today()
     if op == "answer":

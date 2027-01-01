@@ -70,11 +70,12 @@ def _save(d):
 
 # ---- what needs you -------------------------------------------------------------------------
 def _unread(d, now):
-    since = now - FIRST_LOOK * 86400
-    rows = [j for j in S._read_jsonl(S.JOBS_LOG, since, limit=60)
+    # Back to the last report read, so one that finished while you were away still gets its turn.
+    since = max(now - KEEP_DAYS * 86400, min(d.get("upto") or now, now - FIRST_LOOK * 86400))
+    rows = [j for j in S._read_jsonl(S.JOBS_LOG, since, limit=400)
             if j.get("status") == "done" and j.get("id") not in d["read"] and (j.get("report") or "").strip()]
     if d["read"]:
-        return rows[-20:]
+        return rows         # oldest first, a few at a time
     newest = {}         # the first time: only the latest run of each scheduled job, plus your own requests
     for j in rows:
         newest[j["origin"] if str(j.get("origin")).startswith("schedule:") else j["id"]] = j
@@ -146,6 +147,7 @@ def read_reports():
                 if ok or d["tries"][j["id"]] >= MAX_TRIES:
                     d["read"].append(j["id"])
                     d["tries"].pop(j["id"], None)
+                    d["upto"] = max(d.get("upto") or 0, j.get("at") or 0)
                 for i in d["items"]:
                     if i["id"] in settled and not i.get("cleared"):
                         i["settled"] = {"by": name, "at": j.get("at")}
@@ -180,7 +182,8 @@ def needs(d):
            for r in S.pending_approvals()]
     out += _mine()
     old = time.time() - KEEP_DAYS * 86400
-    out += sorted(({**i, "kind": "report"} for i in d["items"]
+    said = S.decisions.unsent()
+    out += sorted(({**i, "kind": "report", "answered": said.get(i["id"], "")} for i in d["items"]
                    if not i.get("cleared") and not i.get("settled") and (i.get("at") or 0) > old),
                   key=lambda i: (-(i.get("at") or 0), i["id"]))
     return out

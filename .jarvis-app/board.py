@@ -15,6 +15,7 @@ figure a day per tile (so a tile gains a trend line even when its source keeps n
 """
 import csv
 import datetime
+import hashlib
 import io
 import json
 import os
@@ -317,6 +318,8 @@ def _xlsx(path):
                 for c in r.findall("m:c", NS):
                     v, kind = c.find("m:v", NS), c.get("t")
                     text = v.text if v is not None and v.text else ""
+                    if not text and kind != "str" and c.find("m:f", NS) is not None:
+                        text = "#NOVALUE"       # a formula the file holds no answer for: never the same as nothing
                     if kind == "s" and text:
                         text = shared[int(text)] if int(text) < len(shared) else ""
                     elif kind == "inlineStr":
@@ -345,8 +348,9 @@ def _xlsx(path):
     return out
 
 
-def file_for(path):
-    """The file a source reads: the one chosen, or the newest readable one in a chosen folder."""
+def file_for(path, like=None):
+    """The file a source reads: the one chosen, or the newest readable one in a chosen folder. like: the sort of name
+    it read before, so an unrelated file saved there later isn't opened in its place."""
     if os.path.isdir(path):
         try:
             rows = [e for e in os.scandir(path) if e.is_file() and e.name.lower().endswith(FILE_TYPES)
@@ -355,15 +359,16 @@ def file_for(path):
             rows = []
         if not rows:
             raise S.ChatError(400, "There's no Excel or CSV file in that folder yet.")
-        return max(rows, key=lambda e: e.stat().st_mtime).path
+        same = [e for e in rows if like is not None and _like(e.name) == like]
+        return max(same or rows, key=lambda e: e.stat().st_mtime).path
     if not os.path.isfile(path):
         raise S.ChatError(404, "That file isn't there any more. Choose it again.")
     return path
 
 
-def load_file(path):
+def load_file(path, like=None):
     """(the file read, its sheets) or (the file read, its text) for a file that isn't a table."""
-    path = file_for(path)
+    path = file_for(path, like)
     if not path.lower().endswith(FILE_TYPES):
         raise S.ChatError(400, "Halo can read Excel (.xlsx), CSV and text files here. Save it as one of those first.")
     try:
@@ -444,17 +449,55 @@ class Recipe(Exception):
     """A recipe that doesn't fit the sheet."""
 
 
+class BadCells(Exception):
+    """The sheet itself has something wrong in the cells a tile needs: said on the tile, never added up as nothing."""
+
+
+_ERROR = re.compile(r"#(REF!|N/A|VALUE!|DIV/0!|NAME\?|NUM!|NULL!|SPILL!|CALC!|BUSY!|GETTING_DATA|NOVALUE)", re.I)
+
+
+def _trouble(t):
+    """What's wrong with a cell that should hold a figure, or "". Words, headings and dates in the column aren't figures."""
+    if t == "#NOVALUE":
+        return "Some formulas in that column have no saved answer. Open the file in Excel, save it, then refresh."
+    if _ERROR.fullmatch(t):
+        return f"There's an error in that column ({t}). Fix it in the spreadsheet, then refresh."
+    if re.match(r"[-+(]?\s*(\d|[A-Z]{0,3}\s?[$\u20ac\u00a3\u00a5])", t) and re.search(r"\d", t) and _amount(t) is None and not _day(t):
+        return f'Halo can\'t tell what number "{_say(t, 30)}" is. Write it out in full in the spreadsheet, then refresh.'
+    return ""
+
+
+def _sound(texts, unit=None):
+    """The cells, ready to add up. Raises BadCells rather than count an error, or a figure it can't read, as nothing."""
+    texts = list(texts)
+    filled = [t for t in texts if t]
+    if unit != "money" and filled and all(re.fullmatch(r"-?[\d.,]+\s*m", t) or not re.search(r"\d", t) for t in filled):
+        texts = [re.sub(r"(?<=[\d.,])\s*m$", "", t) for t in texts]       # the whole column is in metres, or months
+    for t in texts:
+        if _trouble(t):
+            raise BadCells(_trouble(t))
+    return texts
+
+
+_SHORT = {"k": 1e3, "m": 1e6, "mn": 1e6, "mil": 1e6, "b": 1e9, "bn": 1e9}
+
+
 def _amount(text):
     """A number from a cell as people type them: $1,234.50, (300), 45%."""
     t = str(text).strip()
     neg = t.startswith("(") and t.endswith(")")
-    m = re.fullmatch(r"([+-]?)\s*(?:[A-Z]{0,3}\s?[$\u20ac\u00a3\u00a5]|[A-Z]{3}\s)?\s*([+-]?(?:\d[\d,\s]*\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*(?:%|[a-zA-Z]{1,4})?", t.strip("()"))
+    m = re.fullmatch(r"([+-]?)\s*((?:[A-Z]{0,3}\s?[$\u20ac\u00a3\u00a5]|[A-Z]{3}\s)?)\s*([+-]?(?:\d[\d,\s]*\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*(%|[a-zA-Z]{1,4})?", t.strip("()"))
     if not m or re.match(r"\d{4}-\d\d-\d\d", t):
         return None
     try:
-        n = float(m.group(1) + re.sub(r"[,\s]", "", m.group(2)))
+        n = float(m.group(1) + re.sub(r"[,\s]", "", m.group(3)))
     except ValueError:
         return None
+    short = (m.group(4) or "").lower()
+    if short in _SHORT:             # $1.2m is 1,200,000. A bare 5m could be metres, so it isn't guessed at.
+        if not m.group(2) and short in ("m", "b"):
+            return None
+        n = round(n * _SHORT[short], 2)
     return -n if neg else n
 
 
@@ -554,7 +597,7 @@ def _table(sheets, c):
     return body
 
 
-def _reduce(body, c):
+def _reduce(body, c, unit=None):
     op = c.get("op")
     if op not in OPS:
         raise Recipe("a sum Halo doesn't know")
@@ -562,7 +605,12 @@ def _reduce(body, c):
         return len(body)
     texts = [_cell(body[n], _at(c.get("column"))) for n in sorted(body)]
     if op == "count":
+        _sound(t for t in texts if _ERROR.fullmatch(t))
         return sum(1 for t in texts if t)
+    if op == "last":            # an error in the rows still to come doesn't spoil the latest figure
+        while texts and _ERROR.fullmatch(texts[-1] or "") and any(_amount(t) is not None for t in texts):
+            texts.pop()
+    texts = _sound(texts, unit)
     vals = [v for v in map(_amount, texts) if v is not None]
     if not vals:
         if body and any(texts):
@@ -571,22 +619,24 @@ def _reduce(body, c):
     return {"sum": sum, "average": lambda v: sum(v) / len(v), "min": min, "max": max, "last": lambda v: v[-1]}[op](vals)
 
 
-def calc(sheets, c):
+def calc(sheets, c, unit=None):
     if not isinstance(c, dict):
         raise Recipe("no sum given")
     if c.get("op") == "ratio":
-        top, bottom = calc(sheets, c.get("top")), calc(sheets, c.get("bottom"))
+        top, bottom = calc(sheets, c.get("top"), unit), calc(sheets, c.get("bottom"), unit)
         return None if top is None or not bottom else top / bottom * 100
     if c.get("op") == "cell":
         m = re.fullmatch(r"\$?([A-Za-z]{1,2})\$?(\d+)", str(c.get("cell") or ""))
         if not m:
             raise Recipe("a cell address that isn't one")
         text = _cell(_sheet(sheets, c.get("sheet")).get(int(m.group(2))), _col(m.group(1)))
+        if _ERROR.fullmatch(text):
+            _sound([text])
         v = _amount(text)
         if v is None:
             return text or None
     else:
-        v = _reduce(_table(sheets, c), c)
+        v = _reduce(_table(sheets, c), c, unit)
     k = _amount(c.get("times")) if c.get("times") else None
     return v * k if v is not None and k else v
 
@@ -612,6 +662,10 @@ def _points(sheets, p, chart):
     if p.get("values"):
         labels, values = _range(sheets, p.get("sheet"), p.get("labels")), _range(sheets, p.get("sheet"), p.get("values"))
         targets = _range(sheets, p.get("sheet"), p["targets"]) if p.get("targets") else []
+        pairs = [(lab, v) for lab, v in zip(labels, values) if lab]
+        while pairs and _ERROR.fullmatch(pairs[-1][1] or ""):       # the periods still to come
+            pairs.pop()
+        _sound((v for _, v in pairs), p.get("unit"))
         return [{"label": lab, "value": _amount(v), "target": _amount(targets[i]) if i < len(targets) else None}
                 for i, (lab, v) in enumerate(zip(labels, values)) if lab and _amount(v) is not None]
     c = p.get("calc")
@@ -634,7 +688,7 @@ def _points(sheets, p, chart):
         if c.get("op") == "ratio":
             t, b = one(rows, c.get("top") or {}), one(rows, c.get("bottom") or {})
             return None if t is None or not b else t / b * 100
-        v = _reduce({n: r for n, r in _table(sheets, c).items() if n in rows}, c)
+        v = _reduce({n: r for n, r in _table(sheets, c).items() if n in rows}, c, p.get("unit"))
         k = _amount(c.get("times")) if c.get("times") else None
         return v * k if v is not None and k else v
     last = max(2, min(90, int(p.get("last") or 12)))
@@ -656,7 +710,19 @@ def _points(sheets, p, chart):
     name = {"month": "%b %y", "year": "%Y"}.get(bucket, "%d %b")
     c2 = p.get("calc2") if isinstance(p.get("calc2"), dict) else None
     at = lambda k, c: one(groups[k], c) if k in groups else 0 if c.get("op") in ("sum", "count") else None
-    return [{"label": k.strftime(name).lstrip("0"), "value": at(k, c), "value2": at(k, c2) if c2 else None} for k in reversed(line)]
+    out, bad = [], None
+    for k in reversed(line):
+        try:
+            out.append({"label": k.strftime(name).lstrip("0"), "value": at(k, c), "value2": at(k, c2) if c2 else None})
+            if bad and out[-1]["value"]:
+                raise bad       # a hole in the middle; errors only at the end are periods still to come
+        except BadCells as e:
+            if bad is e:
+                raise
+            bad = bad or e
+    if not out:
+        raise bad
+    return out
 
 
 def work_out(sheets, recipe, chart):
@@ -664,7 +730,7 @@ def work_out(sheets, recipe, chart):
     out = {"numbers": [], "points": [], "rows": [], "problem": recipe.get("problem")}
     try:
         for n in recipe.get("numbers") if isinstance(recipe.get("numbers"), list) else []:
-            v = calc(sheets, n.get("calc"))
+            v = calc(sheets, n.get("calc"), n.get("unit"))
             unit = n.get("unit") if not isinstance(v, str) else "text"
             out["numbers"].append({"label": n.get("label"), "value": v, "unit": unit, "currency": n.get("currency")})
         p = recipe.get("points")
@@ -687,6 +753,48 @@ def work_out(sheets, recipe, chart):
     return clean_value(out)
 
 
+def _shape(sheets, recipe, heads=False):
+    """What a recipe relies on: its headings, and where the table ends or the labels sit. When it differs, the
+    recipe is written again rather than trusted. heads: only the headings, to tell if a file is the same sort."""
+    found = set()
+    first = lambda row: next((c for c in row or [] if c), "")
+
+    def look(c, sheet):
+        if isinstance(c, list):
+            for x in c:
+                look(x, sheet)
+            return
+        if not isinstance(c, dict):
+            return
+        sheet = c.get("sheet") or sheet
+        if any(k in c for k in ("op", "header", "values", "cell")) and c.get("op") != "ratio":
+            rows = _sheet(sheets, sheet)
+            fixed = c.get("op") == "cell" or c.get("values")
+            head, last = int(c.get("header") or 0), max(rows)
+            if not fixed:
+                found.add(f"head {sheet} {head} " + "|".join(rows.get(head) or rows[min(rows)] if not head else rows.get(head) or []).rstrip("|").lower())
+            if not heads and fixed:     # addresses only hold while every label stays where it was
+                # a row's first cell is its label, even a year; further along only words are
+                found.add("labels " + str(sheet) + repr([(n, i, t if i == at0 or (_amount(t) is None and not _ERROR.fullmatch(t)) else "") for n in sorted(rows)
+                                                         for at0 in [next((i for i, t in enumerate(rows[n]) if t), 0) if sum(map(bool, rows[n])) > 1 else -1]
+                                                         for i, t in enumerate(rows[n]) if t]))
+            elif fixed:
+                found.add("words " + str(sheet) + repr(sorted({t.lower() for r in rows.values() for t in r if t and not re.search(r"\d", t) and not _ERROR.fullmatch(t)})))
+            elif not heads:
+                total = any(n > head and re.match(r"(grand |sub-?)?totals?\b", first(r), re.I) for n, r in rows.items())
+                found.add(f"end {sheet} {c.get('end') or ''} {last if c.get('end') else ''} {total}")
+        for v in c.values():
+            look(v, sheet)
+    look({k: recipe.get(k) for k in ("numbers", "points", "rows")}, None)
+    return hashlib.sha256("\n".join(sorted(found)).encode()).hexdigest()[:24]
+
+
+def _like(path):
+    """A file name without its dates, numbers and months: exports of the same report share it."""
+    stem = os.path.splitext(os.path.basename(path))[0].lower()
+    return re.sub(r"[\W\d_]+", "", re.sub(r"(?<![a-z])(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?)(?![a-z])", "", stem))
+
+
 def swap(src, t, r):
     """The tile as the model re-planned it to fit its source, or None. Kept in src until the figures are stored."""
     d = r.get("instead") if isinstance(r, dict) else None
@@ -700,7 +808,28 @@ def swap(src, t, r):
 
 def read_file(src, tiles, adapt=False):
     """A file's tiles. The recipes are written once and reused; a sheet that has changed shape gets new ones."""
-    path, got = load_file(src["path"])
+    folder, like, skipped = os.path.isdir(src["path"]), src.get("like"), ""
+    newest = file_for(src["path"])
+    if folder and like is not None and _like(newest) != like:       # another name: only its headings can vouch for it
+        def fits(r, got):
+            try:
+                return bool(r.get("heads")) and _shape(got, r["recipe"], heads=True) == r["heads"]
+            except (Recipe, ValueError, TypeError, KeyError):
+                return False
+        try:
+            path, got = load_file(newest)
+        except S.ChatError:
+            got = ""
+        if isinstance(got, str) or not any(fits(r, got) for r in (src.get("recipes") or {}).values()):
+            skipped = _say(os.path.basename(newest), 40)
+            path, got = load_file(src["path"], like)
+            if _like(path) != like:
+                raise S.ChatError(400, f'The newest file in that folder, "{skipped}", doesn\'t look like the one this tile reads. '
+                                       "Put the right export there, or choose the file again.")
+    else:
+        path, got = load_file(newest)
+    if folder:
+        src["like"] = _like(path)
     head = f"Now: {S.now_local()}.\n"
     saved = time.strftime("%d %b %Y", time.localtime(os.path.getmtime(path))).lstrip("0")
     asks = lambda ts: "\n".join(f'- id "{t["id"]}", chart {t["chart"]}: {t["title"]}. {t["ask"]}' for t in ts)
@@ -717,10 +846,14 @@ def read_file(src, tiles, adapt=False):
         try:
             if not r or r.get("for") != t["ask"] or r["recipe"].get("problem"):
                 raise Recipe("none yet")
+            if r.get("shape") != _shape(got, r["recipe"]):
+                raise Recipe("the sheet has changed shape")
             out[t["id"]] = work_out(got, r["recipe"], t["chart"])
             if empty(out[t["id"]]):
                 raise Recipe("nothing found")
-        except Recipe:
+        except BadCells as e:
+            out[t["id"]] = clean_value({"problem": str(e)})
+        except (Recipe, ValueError, TypeError, KeyError):
             out.pop(t["id"], None)
             todo.append(t)
     for _ in range(2):
@@ -738,15 +871,21 @@ def read_file(src, tiles, adapt=False):
                 chart = new.get("chart") if isinstance(new, dict) and new.get("chart") in CHARTS else t["chart"]
                 out[t["id"]] = work_out(got, r, chart)
                 new = swap(src, t, r) if adapt and not empty(out[t["id"]]) else None
-                kept[t["id"]] = {"for": (new or t)["ask"], "recipe": r}
-            except Recipe as e:
+                kept[t["id"]] = {"for": (new or t)["ask"], "recipe": r, "shape": _shape(got, r), "heads": _shape(got, r, heads=True)}
+            except BadCells as e:
+                out[t["id"]] = clean_value({"problem": str(e)})
+                try:
+                    kept[t["id"]] = {"for": t["ask"], "recipe": r, "shape": _shape(got, r), "heads": _shape(got, r, heads=True)}
+                except (Recipe, ValueError, TypeError, KeyError):
+                    pass
+            except (Recipe, ValueError, TypeError, KeyError) as e:
                 again.append(t)
                 wrong += f"\nYour last recipe for {t['id']} didn't fit the sheet: {e}. Correct it."
         todo = again
     for t in todo:
         out[t["id"]] = clean_value({"problem": "Halo couldn't work this out from that file. Try a clearer table, with one row of headings."})
     for v in out.values():
-        v["as_of"] = f"file saved {saved}"
+        v["as_of"] = f"file saved {saved}" + (f", newer {skipped} skipped: different headings" if skipped else "")
     src["recipes"] = kept
     return out
 
@@ -897,8 +1036,9 @@ def keep_sources(new, old):
         o = was.get((s["kind"], s["name"].lower()))
         if o and o.get("path"):
             s["path"] = o["path"]
-            if o.get("recipes"):
-                s["recipes"] = o["recipes"]
+            for k in ("recipes", "like"):
+                if o.get(k):
+                    s[k] = o[k]
 
 
 def keep_tiles(plan, before):
@@ -1045,7 +1185,7 @@ def _read_and_keep(sid, tids, draft):
             if s["id"] == sid:
                 if s.get("path") != src.get("path"):
                     return {}
-                for k in ("server", "tools", "used", "recipes"):
+                for k in ("server", "tools", "used", "recipes", "like"):
                     s.pop(k, None)
                     if src.get(k):
                         s[k] = src[k]
@@ -1064,9 +1204,10 @@ def _read_and_keep(sid, tids, draft):
             if new is None or empty(new):   # keep the last good figures, and say they're old
                 values[t["id"]] = {"data": old.get("data"), "at": old.get("at"), "tried": now, "problem": why}
                 continue
-            values[t["id"]] = {"data": new, "at": now, "tried": now, "problem": ""}
+            # Figures that came with a warning are shown with it, and stay out of the trend.
+            values[t["id"]] = {"data": new, "at": now, "tried": now, "problem": "", "partial": new["problem"]}
             first = next((n for n in new["numbers"] if n["unit"] != "text"), None)
-            if first and not draft:
+            if first and not draft and not new["problem"]:
                 h = st["history"].setdefault(t["id"], {})
                 h[day] = first["value"]
                 st["history"][t["id"]] = dict(sorted(h.items())[-90:])
@@ -1109,7 +1250,7 @@ def status(fresh=False, read=False):
     names = {s["id"]: s.get("connector") or s["name"] for s in st["sources"]}
     tiles = [{"id": t["id"], "title": t["title"], "why": t["why"], "chart": t["chart"], "source": names.get(t["source"], ""),
               "reading": t["source"] in _reading, "history": st["history"].get(t["id"]) or {},
-              **{k: (st["values"].get(t["id"]) or {}).get(k) for k in ("data", "at", "problem")}} for t in st["tiles"]]
+              **{k: (st["values"].get(t["id"]) or {}).get(k) for k in ("data", "at", "problem", "partial")}} for t in st["tiles"]]
     offer = not st["tiles"] and not st.get("no") and time.time() > (st.get("later") or 0)
     return {"tiles": tiles, "hidden": st["hidden"], "builtin": [{"id": b, "label": label} for b, label in BUILTIN],
             "set_up": bool(st["tiles"]), "draft": bool(st.get("draft")), "offer": offer, "reading": bool(_reading)}
@@ -1153,6 +1294,7 @@ def edit(body):
                 raise S.ChatError(404, "That tile isn't in the plan any more.")
             src["path"] = path
             src.pop("recipes", None)
+            src.pop("like", None)
             _save(st)
         return edit({"op": "plan"})
     if op == "try":   # read a source's tiles once, so the user sees real figures before saving
